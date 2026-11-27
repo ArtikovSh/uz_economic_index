@@ -16,7 +16,7 @@ def labeller(skip=0):
         todo = [i for i in pending.index if str(pending.at[i, "label_version"]) != LLM_LABEL_VERSION]
         for i in todo[skip:]:
             for c, v in {"is_economic": 1, "primary_topic": "trade", "topics": "trade", "headline": "H",
-                         "relevance": 1.0, "sentiment": 0.5, "is_ad": 0, "is_digest": 0, "is_foreign": 0,
+                         "sentiment": 0.5, "is_ad": 0, "is_digest": 0, "is_foreign": 0,
                          "label_version": LLM_LABEL_VERSION, "label_model": "gpt-6-luna"}.items():
                 pending.at[i, c] = v
         return pending, {"error": None, "warnings": [], "new": len(todo[skip:]), "todo": len(todo), "quota": False}

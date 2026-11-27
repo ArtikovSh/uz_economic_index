@@ -49,8 +49,6 @@ button:disabled { cursor: default; opacity: .6; }
 .screen { min-height: 100vh; display: flex; flex-direction: column; padding: 16px 16px 28px; }
 .topbar { display: flex; align-items: center; gap: 10px; padding: 2px 0 10px; }
 .topbar h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.2px; }
-.badge { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600;
-  padding: 4px 9px; border-radius: 999px; background: var(--chip); color: var(--chipInk); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
 .card + .card { margin-top: 12px; }

@@ -19,7 +19,7 @@ oy, chorak va yil uchun formula bir xil.
    Yig'ilmay qolgan kunlar avtomatik to'ldirilmaydi: ularni qo'lda yig'ish uchun workflow'ni
    `backfill_days` (masalan `2026-09-28..2026-10-03`) bilan ishga tushiring. Ko'rishlar va forward'lar indeksda
    ishlatilmaydi, lekin yig'ib boriladi.
-2. **Tasniflash** — har post **OpenAI** yoki **Gemini** bilan bir marta belgilanadi: reklamami, dayjestmi,
+2. **Tasniflash** — har post **OpenAI** bilan bir marta belgilanadi: reklamami, dayjestmi,
    iqtisodiymi, xorijiymi, mavzu va sentiment. Prompt qoidalari `METHODOLOGY.md` ning
    3-bo'limida yozilgan. Zaxira klassifikator yo'q: belgilanmay qolgan post keyingi run'da
    qayta yuboriladi.
@@ -35,11 +35,11 @@ oy, chorak va yil uchun formula bir xil.
 | Fayl | Vazifasi |
 |------|----------|
 | `main.py` | Kunlik quvur: yig'ish → LLM belgilari → kunni yakunlash → indekslar → Excel |
-| `config.py` | Sozlamalar: kanallar, yig'ish oynasi, OpenAI/Gemini, proxy |
+| `config.py` | Sozlamalar: kanallar, yig'ish oynasi, OpenAI, proxy |
 | `scraper.py` | Telethon orqali kunni yig'ish; sessiyani oldindan tekshiradi |
 | `store.py` | Ikki jadval va kutish fayli (faqat qo'shish) |
-| `llm_classifier.py` | OpenAI/Gemini klassifikatori: partiyalar, qayta urinish, kvota nazorati |
-| `prompts.py` | Prompt va JSON sxema (ikkala model uchun bir xil) |
+| `llm_classifier.py` | OpenAI klassifikatori: partiyalar, qayta urinish, kvota nazorati |
+| `prompts.py` | Prompt va JSON sxema |
 | `gold_set.py` | Nazorat to'plami: javobi ma'lum 27 ta haqiqiy post (`check` ishlatadi) |
 | `indicator.py` | Reklama filtri, kunni yakunlash, EAI/ESI sanog'i |
 | `excel_exporter.py` | Excel hisobot ("Indekslar", "Xabarlar", "Metodika") |
@@ -72,21 +72,16 @@ oy, chorak va yil uchun formula bir xil.
 |------|-----------|
 | `TG_API_ID`, `TG_API_HASH` | my.telegram.org dagi API juftligi |
 | `TG_SESSION_STRING` | Telegram sessiyasi (pastga qarang) |
-| `OPENAI_API_KEY` | https://platform.openai.com/api-keys — bo'lsa, postlarni OpenAI belgilaydi |
-| `GEMINI_API_KEY` | https://aistudio.google.com/apikey — OpenAI kaliti bo'lmasa ishlatiladi |
+| `OPENAI_API_KEY` | https://platform.openai.com/api-keys — postlarni OpenAI belgilaydi |
 | `TELEGRAM_BOT_TOKEN`, `BOT_ADMIN_ID` | run yiqilsa botdan ogohlantirish (ixtiyoriy) |
 | `SUPABASE_DB_URL` | bot/Mini App bazasi (ixtiyoriy) |
 | `GOOGLE_SERVICE_ACCOUNT_JSON`, `GSHEET_ID` | Google Sheets oynasi (ixtiyoriy, pastga qarang) |
 
 **Variables** (ixtiyoriy):
-- `LLM_PROVIDER=gemini` — OpenAI kaliti bo'lsa ham Gemini ishlatiladi.
 - `OPENAI_MODEL` — OpenAI modelini qat'iy belgilash (bo'sh bo'lsa `gpt-6-luna`).
-- `GEMINI_MODEL` — Gemini modelini qat'iy belgilash.
 
-Model bo'sh qoldirilsa, avtomatik tanlanadi va keyin o'sha model saqlanib qoladi. Qaysi modelda bepul
-kvota borligini https://aistudio.google.com/rate-limit da ko'ring. Eng yangi Flash
-modelining bepul limiti kuniga ~20 so'rov, shuning uchun bitta so'rovda 50 ta post
-yuboriladi (`LLM_BATCH_SIZE`).
+Model bo'sh qoldirilsa, avtomatik tanlanadi va keyin o'sha model saqlanib qoladi. Bitta so'rovda 25 ta
+post yuboriladi (`LLM_BATCH_SIZE`).
 
 **Workflow'lar:**
 - `uz-economic-index` — kunlik (00:05 va 02:05 Toshkent) + qo'lda. Barcha davrlar

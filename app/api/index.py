@@ -121,19 +121,6 @@ def q_many(*queries):
 
 
 _SCHEMA_READY = False
-# labels v6 carry every topic of a post (sync_to_db.py adds them too; whichever runs first)
-POSTS_DDL = """
-do $$ begin
-  if to_regclass('labels') is not null and to_regclass('messages') is not null then
-    alter table labels add column if not exists topics text[];
-    alter table labels add column if not exists headline text;
-    create or replace view posts as
-      select m.*, l.is_economic, l.primary_topic, l.relevance, l.sentiment,
-             l.is_ad, l.is_digest, l.is_foreign, l.label_version, l.topics, l.headline
-      from messages m left join labels l
-        on m.channel = l.channel and m.message_id = l.message_id;
-  end if;
-end $$"""
 TOPICS_OF = "coalesce(topics, array[primary_topic])"
 # the pieces the leadership counts share with the posts endpoint (_leader.leader_stats)
 LEADER_SQL = {"COUNTED": COUNTED, "DAY": DAY, "FINAL_DAYS": FINAL_DAYS, "NEG": NEG, "POS": POS, "TOPICS_OF": TOPICS_OF}
@@ -145,7 +132,6 @@ def ensure_schema():
     if not _SCHEMA_READY:
         q(auth.SCHEMA)
         q(bot.SCHEMA)
-        q(POSTS_DDL)
         channels.ensure(q)
         q(leader.SCHEMA)
         _SCHEMA_READY = True
@@ -859,15 +845,6 @@ def post_parts(raw, body_limit=100, headline=None):
         if m:
             head, rest = m.group(1), m.group(2)
     return _cut(head, 240), _cut(rest, body_limit)
-
-
-def clean_text(raw, limit=420):
-    """Post text for reading: no markdown, links, emoji or channel footers."""
-    lines = _clean_lines(raw)
-    # a headline has no full stop; add one so it does not run into the body
-    text = " ".join(l if l[-1] in ".!?…:;»\"”)" or i == len(lines) - 1 else l + "."
-                    for i, l in enumerate(lines))
-    return _cut(" ".join(text.split()), limit)
 
 
 POST_ORDER = {"new": "date_utc desc, message_id desc", "old": "date_utc, message_id",

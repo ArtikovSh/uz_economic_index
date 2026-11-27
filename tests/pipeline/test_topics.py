@@ -28,7 +28,7 @@ def test_topic_table_counts_every_topic_and_splits_the_esi_share():
             ("2026-10-05 11:00", "fiscal", 0)]
     ledger = pd.DataFrame([{
         "date_local": at, "channel": "@a", "message_id": i, "date": at, "views": 1, "forwards": 0,
-        "scraped_at": at, "primary_topic": t.split(",")[0], "topics": t, "is_economic": 1, "relevance": 1.0,
+        "scraped_at": at, "primary_topic": t.split(",")[0], "topics": t, "is_economic": 1,
         "sentiment": 0.5 * tone, "is_ad": 0, "ad_marker": 0, "is_digest": 0, "is_foreign": 0, "nonad": 1,
         "econ": 1, "tone": tone, "label_version": "v6", "label_model": "m", "raw_text": "Sarlavha"}
         for i, (at, t, tone) in enumerate(rows)])

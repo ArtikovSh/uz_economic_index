@@ -11,12 +11,12 @@ SCHEMA = """
 create table if not exists channels (
     handle      text primary key,          -- '@daryo': always '@' and lower case
     title       text,
+    name        text,                      -- a short name the admin chose
     active      boolean not null default true,
     added_at    timestamptz not null default now(),
     added_by    bigint,
     changed_at  timestamptz
 );
-alter table channels add column if not exists name text;   -- a short name the admin chose
 alter table channels enable row level security;
 """
 # the channels the index started with (config.CHANNELS in the pipeline)

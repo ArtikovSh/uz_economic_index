@@ -1,8 +1,7 @@
 name: uz-economic-index
 
 # Collects one full Tashkent day (2 days back) right after Tashkent midnight, so
-# every post has been public >= 24h when measured; labels new posts with the LLM
-# (OpenAI if OPENAI_API_KEY holds an OpenAI key, else Gemini),
+# every post has been public >= 24h when measured; labels new posts with OpenAI,
 # appends final days to the posts table and closed periods (day / week / month /
 # quarter / year) to the indices table, and commits the results. The 02:05 run is
 # a backup: it only collects channels the 00:05 run missed (posts are never
@@ -75,9 +74,6 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
           LLM_MAX_REQUESTS: '3500'          # several months in one run (~600 requests a month)
           LLM_TIME_BUDGET_MIN: '240'
         run: python rebuild.py
@@ -91,11 +87,8 @@ jobs:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # set -> OpenAI labels the posts
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}      # optional pin; empty = gpt-6-luna
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}      # optional pin; empty = auto
-          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}      # optional: "gemini" forces Gemini
         run: python main.py
 
       - name: Sync to Supabase (no-op if SUPABASE_DB_URL unset)

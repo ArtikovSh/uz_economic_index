@@ -45,21 +45,6 @@ create table if not exists indices (
 );
 alter table indices enable row level security;
 """
-# labels v6 carry every topic of a post; the view the app reads exposes them
-TOPICS_DDL = """
-do $$ begin
-  if to_regclass('labels') is not null and to_regclass('messages') is not null then
-    alter table labels add column if not exists topics text[];
-    alter table labels add column if not exists headline text;
-    create or replace view posts as
-      select m.*, l.is_economic, l.primary_topic, l.relevance, l.sentiment,
-             l.is_ad, l.is_digest, l.is_foreign, l.label_version, l.topics, l.headline
-      from messages m left join labels l
-        on m.channel = l.channel and m.message_id = l.message_id;
-  end if;
-end $$"""
-# tables of the pre-ledger layout, no longer read or written by anything
-LEGACY_DDL = "drop table if exists subscriptions, app_users, daily_index, monthly_index cascade"
 
 
 def _connect():
@@ -156,16 +141,14 @@ def main(full=False, indices=False) -> int:
     print("--- Sync to Supabase" + (" (full)" if full else " (indices replaced)" if indices else "") + " ---")
     conn = _connect()
     try:
-        with conn.cursor() as cur:
-            cur.execute(LEGACY_DDL)
-            cur.execute(TOPICS_DDL)
-            if full:
+        if full:
+            with conn.cursor() as cur:
                 cur.execute("""do $$ begin
                                  if to_regclass('labels') is not null then delete from labels; end if;
                                  if to_regclass('messages') is not null then delete from messages; end if;
                                end $$""")
-                print("  messages/labels: cleared (full)")
-        conn.commit()
+            conn.commit()
+            print("  messages/labels: cleared (full)")
         sync_posts(conn, load_ledger())
         sync_indices(conn, load_indices(), full or indices)
     finally:

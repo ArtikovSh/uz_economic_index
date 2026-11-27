@@ -1,5 +1,5 @@
 """
-The Gemini classification prompt + structured-output schema.
+The classification prompt + structured-output schema.
 
 This is the single place to tune how posts are labelled. The rules follow the order
 in which the index uses the labels: ad -> digest -> economic -> foreign -> topic ->
@@ -290,12 +290,10 @@ _ITEM = {
     },
     "required": ["id", "is_ad", "is_digest", "economic", "is_foreign", "topic",
                  "sentiment", "headline"],
-    # answer in the order of the decision steps above
-    "propertyOrdering": ["id", "is_ad", "is_digest", "economic", "is_foreign", "topic",
-                         "sentiment", "headline"],
 }
 
-# Gemini structured-output schema (OpenAPI subset): object with a "results" array.
+# Structured-output schema: an object with a "results" array (OPENAI_SCHEMA below is its
+# strict JSON Schema form).
 RESPONSE_SCHEMA = {
     "type": "OBJECT",
     "properties": {"results": {"type": "ARRAY", "items": _ITEM}},
@@ -305,9 +303,9 @@ RESPONSE_SCHEMA = {
 
 def _json_schema(s):
     """The same schema in standard JSON Schema for OpenAI's strict Structured Outputs:
-    lower-case types, every object closed (additionalProperties false); property order
-    is the order of "properties"."""
-    out = {k: v for k, v in s.items() if k != "propertyOrdering"}
+    lower-case types, every object closed (additionalProperties false); the model answers
+    in the order of "properties", which follows the decision steps above."""
+    out = dict(s)
     out["type"] = s["type"].lower()
     if "properties" in s:
         out["properties"] = {k: _json_schema(v) for k, v in s["properties"].items()}

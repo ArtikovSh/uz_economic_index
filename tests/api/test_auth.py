@@ -255,8 +255,7 @@ def test_bad_or_stale_init_data(server):
 
 
 # ---------------------------------------------------------- dashboard data --
-DATA_TABLES = ("drop view if exists posts; drop table if exists labels, messages, indices, daily_index, "
-               "monthly_index, subscriptions, app_users cascade")
+DATA_TABLES = "drop view if exists posts; drop table if exists labels, messages, indices cascade"
 
 
 def test_posts_need_a_signed_in_user(server):
@@ -286,7 +285,7 @@ def test_dashboard_stats_and_posts(server):
             c.execute(schema)
             for ch, mid, at, views, topic, s, econ, ad in posts:
                 c.execute("insert into messages values (%s,%s,%s,%s,0,%s)", (ch, mid, at, views, f"**Post {mid}**\nText."))
-                c.execute("insert into labels values (%s,%s,%s,%s,0.5,%s,%s,false,false,'v4')", (ch, mid, econ, topic, s, ad))
+                c.execute("insert into labels values (%s,%s,%s,%s,%s,%s,false,false,'v4')", (ch, mid, econ, topic, s, ad))
             c.execute("""insert into indices (period_type, period, start_date, end_date, posts, nonad, econ, pos, neg)
                          values ('kun', '2026-09-02', '2026-09-02', '2026-09-02', 5, 4, 3, 1, 1)""")
             c.execute("update labels set topics = array['trade', 'business'] where message_id = 1")   # two topics
@@ -468,7 +467,7 @@ def test_summaries_and_morning_digest(server, fresh_db, monkeypatch):
                                           ("@daryo", 2, "2026-10-04 07:00+00", "prices_inflation", -0.5),
                                           ("@kunuzofficial", 3, "2026-10-04 08:00+00", "trade", 0.4)]:
                 c.execute("insert into messages values (%s,%s,%s,100,0,%s)", (ch, mid, at, f"Post {mid}"))
-                c.execute("insert into labels values (%s,%s,true,%s,0.5,%s,false,false,false,'v5')", (ch, mid, topic, s))
+                c.execute("insert into labels values (%s,%s,true,%s,%s,false,false,false,'v5')", (ch, mid, topic, s))
             c.execute("""insert into indices (period_type, period, start_date, end_date, days, days_expected,
                                               posts, nonad, econ, pos, neg, eai, esi) values
                          ('kun', '2026-10-03', '2026-10-03', '2026-10-03', 1, 1, 10, 9, 4, 2, 1, 44.4, 25),

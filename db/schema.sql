@@ -1,12 +1,12 @@
 -- =====================================================================
--- Supabase / PostgreSQL schema for the UZ Economic Index bot + mini app.
+-- Supabase / PostgreSQL schema for the Sentiment Monitor bot + mini app.
 -- Run once in the Supabase SQL editor (or psql). Safe to re-run.
 --
 -- Access model: the backend (bot webhook + mini-app API) connects with the
 -- Supabase SERVICE ROLE key and enforces per-user roles in code. RLS is enabled
 -- with NO public policies, so the anon/public key cannot read anything — data is
 -- reachable only through the backend. Users sign in with a login + password that an
--- admin creates (accounts table); roles analyst / economist / admin.
+-- admin creates (accounts table); roles analyst / economist / admin / leader.
 -- =====================================================================
 
 -- ---------- raw scraped messages -------------------------------------
@@ -21,13 +21,12 @@ create table if not exists messages (
 );
 create index if not exists idx_messages_date on messages (date_utc);
 
--- ---------- per-message classification (GPT/rules) -------------------
+-- ---------- per-message classification (language model) --------------
 create table if not exists labels (
     channel        text    not null,
     message_id     bigint  not null,
     is_economic    boolean default false,
     primary_topic  text    default 'non_economic',
-    relevance      real    default 0,     -- no longer labelled (v6); kept for older rows
     sentiment      real    default 0,
     is_ad          boolean default false,
     is_digest      boolean default false,
@@ -42,7 +41,7 @@ create index if not exists idx_labels_topic on labels (primary_topic);
 
 -- convenience view: message joined with its label
 create or replace view posts as
-    select m.*, l.is_economic, l.primary_topic, l.relevance, l.sentiment,
+    select m.*, l.is_economic, l.primary_topic, l.sentiment,
            l.is_ad, l.is_digest, l.is_foreign, l.label_version, l.topics, l.headline
     from messages m left join labels l
       on m.channel = l.channel and m.message_id = l.message_id;
@@ -73,7 +72,7 @@ create table if not exists accounts (
     id             bigserial primary key,
     login          text        not null unique,
     password_hash  text        not null,
-    role           text        not null check (role in ('analyst','economist','admin')),
+    role           text        not null check (role in ('analyst','economist','admin','leader')),
     status         text        not null default 'active' check (status in ('active','blocked')),
     expires_at     timestamptz,
     telegram_id    bigint      unique,
@@ -118,6 +117,7 @@ create table if not exists auth_failures (
 create table if not exists channels (
     handle      text primary key,          -- '@daryo': always '@' and lower case
     title       text,
+    name        text,                      -- a short name the admin chose
     active      boolean not null default true,
     added_at    timestamptz not null default now(),
     added_by    bigint,
@@ -149,6 +149,15 @@ create table if not exists bot_cards (     -- Telegram file id of each rendered 
     primary key (kind, period, lang)
 );
 
+-- ---------- the leader's choices (app/api/_leader.py) ----------------
+create table if not exists leader_prefs (
+    account_id bigint primary key references accounts(id) on delete cascade,
+    channels   text[] not null default '{}',
+    topics     text[] not null default '{central_bank}',
+    onboarded  boolean not null default false,
+    updated_at timestamptz not null default now()
+);
+
 -- ---------- lock down: enable RLS, add NO public policies ------------
 -- (service_role bypasses RLS; anon/public gets nothing -> backend-only access)
 alter table messages       enable row level security;
@@ -161,3 +170,4 @@ alter table channels        enable row level security;
 alter table bot_users       enable row level security;
 alter table bot_settings    enable row level security;
 alter table bot_cards       enable row level security;
+alter table leader_prefs    enable row level security;

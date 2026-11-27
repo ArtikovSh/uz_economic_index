@@ -52,15 +52,10 @@ def news(fresh_db):
     index._STATS = (None, None)
 
 
-def test_migrate_existing_roles(fresh_db):
-    index.ensure_schema()
-    acc = _auth.create_account(index.q, OWNER, "analyst", "0")["account"]
-    index.q("""alter table accounts drop constraint accounts_role_check;
-               alter table accounts add constraint accounts_role_check check (role in ('analyst','economist','admin'))""")
-    for _ in range(2):
+def test_schema_roles_and_row_security(fresh_db):
+    for _ in range(2):                       # safe to run again
         index._SCHEMA_READY = False
         index.ensure_schema()
-    assert index.q("select login from accounts where id=%s", (acc["id"],), one=True)["login"] == acc["login"]
     assert _auth.create_account(index.q, OWNER, "leader", "0")["ok"]
     with pytest.raises(Exception, match="accounts_role_check"):
         index.q("update accounts set role='unknown'")

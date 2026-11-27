@@ -16,14 +16,14 @@ def pending(n):
     return pd.DataFrame([{
         "channel": "@a", "message_id": i, "date": f"2026-10-01 {i // 60:02d}:{i % 60:02d}:00",
         "views": 1, "forwards": 0, "raw_text": f"post {i}", "scraped_at": "2026-10-03 00:00:00",
-        "is_economic": None, "primary_topic": None, "relevance": None, "sentiment": None,
+        "is_economic": None, "primary_topic": None, "sentiment": None,
         "is_ad": None, "is_digest": None, "is_foreign": None,
         "label_version": None, "label_model": None, "label_error": None,
     } for i in range(n)], columns=PENDING_COLS)
 
 
 def label(text):
-    return {"is_economic": 1, "primary_topic": "macro", "relevance": 1.0,
+    return {"is_economic": 1, "primary_topic": "macro",
             "sentiment": 0.5 if text.endswith("7") else 0.0, "is_ad": 0, "is_digest": 0, "is_foreign": 0}
 
 
@@ -51,7 +51,6 @@ def fake(monkeypatch):
 
     monkeypatch.setattr(lc, "classify_batch", classify)
     monkeypatch.setattr(lc, "candidate_models", lambda sticky=None: ["m1", "m2"])
-    monkeypatch.setattr(lc, "LLM_PROVIDER", "openai")
     monkeypatch.setattr(lc, "OPENAI_API_KEY", "sk-test")
     monkeypatch.setattr(lc, "LLM_BATCH_SIZE", 5)
     monkeypatch.setattr(lc, "LLM_WORKERS", 4)

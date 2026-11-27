@@ -3,11 +3,11 @@ Quality check of the LLM labels on a fixed sample of real posts. No table is tou
 the labels go to eval/ (committed by eval.yml) so they can be read and judged by hand.
 
 Sample: the control posts of gold_set.py + EVAL_SIZE random posts (fixed seed, so
-every run labels the same posts). With OpenAI every reasoning effort in EVAL_EFFORTS
+every run labels the same posts). Every reasoning effort in EVAL_EFFORTS
 is run, to compare accuracy, speed and cost.
 
 Output:
-  eval/<provider>_<effort>.csv   one row per post: text, labels, outcome (+ expected)
+  eval/openai_<effort>.csv   one row per post: text, labels, outcome (+ expected)
   eval/REPORT.md                 control-set score, mistakes, speed, tokens, cost
 
 With EVAL_MONTH=YYYY-MM it checks the current rules on a stored month instead, before the
@@ -140,11 +140,8 @@ def compare(model):
 def tokens(usage):
     """(input, output incl. reasoning, reasoning) tokens of one reply."""
     u = usage or {}
-    if "input_tokens" in u:                                   # OpenAI
-        return (u.get("input_tokens", 0), u.get("output_tokens", 0),
-                (u.get("output_tokens_details") or {}).get("reasoning_tokens", 0))
-    thoughts = u.get("thoughtsTokenCount", 0)                 # Gemini
-    return u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0) + thoughts, thoughts
+    return (u.get("input_tokens", 0), u.get("output_tokens", 0),
+            (u.get("output_tokens_details") or {}).get("reasoning_tokens", 0))
 
 
 def label(df, model):
@@ -215,22 +212,19 @@ def summary(name, model, df, stats):
 
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
-    provider = config.LLM_PROVIDER
-    model = lc.candidate_models(None, provider)[0]
+    model = lc.candidate_models(None)[0]
     if MONTH:
         return compare(model)
     df = sample()
-    print(f"provider {provider}; {len(df)} posts ({(df['set'] == 'gold').sum()} control)", flush=True)
-    settings = EFFORTS if provider == "openai" else ["default"]
+    print(f"{len(df)} posts ({(df['set'] == 'gold').sum()} control)", flush=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     report = [f"# LLM baholash — {stamp}", "",
               f"Namuna: {len(GOLD)} ta nazorat posti + {len(df) - len(GOLD)} ta tasodifiy post "
               f"(seed {SEED}). Belgilar `{OUT}/` dagi CSV fayllarda.", ""]
     failed = False
-    for effort in settings:
-        if provider == "openai":
-            lc.OPENAI_REASONING_EFFORT = effort
-        name = f"{provider}_{effort}"
+    for effort in EFFORTS:
+        lc.OPENAI_REASONING_EFFORT = effort
+        name = f"openai_{effort}"
         print(f"--- {name}: {model}", flush=True)
         try:
             out, stats = label(df, model)

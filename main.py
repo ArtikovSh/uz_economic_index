@@ -1,10 +1,10 @@
 """
-Daily pipeline: collect one Tashkent day -> label new posts with Gemini -> append
+Daily pipeline: collect one Tashkent day -> label new posts with OpenAI -> append
 final days to the posts table -> append closed periods to the indices table ->
 Excel report.
 
 Exits non-zero when something needs a human (expired Telegram session, a failed
-channel, a Gemini key/model problem, or Gemini labelling nothing for any reason but
+channel, an OpenAI key/model problem, or OpenAI labelling nothing for any reason but
 the daily quota) — after saving everything it could, so the workflow still commits
 the progress and then sends an alert.
 """
@@ -50,16 +50,16 @@ def main() -> int:
         except SessionError as e:
             problems.append(f"Telegram: {e}")
 
-    print("--- STEP 2: Label waiting posts with Gemini ---")
+    print("--- STEP 2: Label waiting posts with OpenAI ---")
     used = pending["label_model"].dropna().tolist() or ledger["label_model"].dropna().tolist()
     pending, status = label_pending(pending, save=save_pending, sticky=used[-1] if used else None)
     print(f"  {status['new']} labelled this run")
     for w in status["warnings"]:
         print(f"::warning::{w}")
     if status["error"]:
-        problems.append(f"Gemini: {status['error']}")
+        problems.append(f"OpenAI: {status['error']}")
     elif status["todo"] and not status["new"] and not status["quota"]:
-        problems.append("Gemini: no post could be labelled this run — "
+        problems.append("OpenAI: no post could be labelled this run — "
                         + ("; ".join(status["warnings"]) or "no reason given")[:400])
 
     print("--- STEP 3: Finalise days and append to the posts table ---")

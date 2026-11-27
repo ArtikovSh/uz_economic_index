@@ -20,7 +20,7 @@ def pending_rows(*overrides):
     base = {
         "channel": "@a", "date": "2026-10-01 08:00:00", "views": 10,
         "forwards": 1, "raw_text": "Economic news", "scraped_at": "2026-10-02 08:00:00",
-        "is_economic": 1, "primary_topic": "macro", "relevance": 0.8,
+        "is_economic": 1, "primary_topic": "macro",
         "sentiment": 0.0, "is_ad": 0, "is_digest": 0, "is_foreign": 0,
         "label_version": LLM_LABEL_VERSION, "label_model": "test", "label_error": None,
     }

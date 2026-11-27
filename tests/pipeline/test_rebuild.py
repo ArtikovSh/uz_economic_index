@@ -13,7 +13,7 @@ from store import PENDING_COLS, typed
 def post(channel, mid, utc, text, version="v5", sentiment=0.0):
     return {"channel": channel, "message_id": mid, "date": utc, "views": 10, "forwards": 0,
             "raw_text": text, "scraped_at": "2026-10-01 00:00:00", "is_economic": True,
-            "primary_topic": "business", "relevance": 1.0, "sentiment": sentiment, "is_ad": False,
+            "primary_topic": "business", "sentiment": sentiment, "is_ad": False,
             "is_digest": False, "is_foreign": False, "label_version": version, "label_model": "gpt-6-luna"}
 
 
@@ -42,8 +42,8 @@ def fake_labeller(missing=0, seen=None):
             if n < missing:
                 continue
             text = str(work.at[i, "raw_text"])
-            work.loc[i, ["is_economic", "primary_topic", "relevance", "is_ad", "is_digest", "is_foreign"]] = \
-                [True, "business", 1.0, False, False, False]
+            work.loc[i, ["is_economic", "primary_topic", "is_ad", "is_digest", "is_foreign"]] = \
+                [True, "business", False, False, False]
             work.at[i, "sentiment"] = 0.5 if "yaxshi" in text else -0.5 if "yomon" in text else 0.0
             work.at[i, "label_version"] = LLM_LABEL_VERSION
             work.at[i, "label_model"] = "gpt-6-luna"

@@ -2,7 +2,7 @@
 Pre-flight check of every external dependency, without collecting any posts.
 
   * Telegram: the session is authorized and every channel handle resolves
-  * LLM:      the provider the pipeline uses (OpenAI or Gemini) works, and its model
+  * LLM:      OpenAI works, and the model the pipeline uses
               labels the control set in gold_set.py (real posts with known answers)
               well enough. Bounded to a few minutes. (eval.yml labels a larger sample.)
   * Sheets:   runs the real sync (fills the sheet), if its secrets are set
@@ -19,7 +19,7 @@ import time
 import requests
 
 from channel_list import active_channels
-from config import GEMINI_API_KEY, OPENAI_API_KEY, LLM_BATCH_SIZE, LLM_PROVIDER, is_openai_key
+from config import OPENAI_API_KEY, LLM_BATCH_SIZE
 
 GOLD_PASS = 0.85        # share of the control set the model must get right
 LLM_CHECK_SECONDS = 240  # the LLM check gives up after this
@@ -69,13 +69,11 @@ def label_gold(model, gold, deadline):
     return labels
 
 
-def check_llm(provider):
+def check_llm():
     """Label the control set with the model the pipeline would use, in its batch size.
     Bounded to LLM_CHECK_SECONDS, so a slow API cannot hang the whole check."""
-    configured = is_openai_key(OPENAI_API_KEY) if provider == "openai" else bool(GEMINI_API_KEY)
-    if not configured:
-        key = "OPENAI_API_KEY" if provider == "openai" else "GEMINI_API_KEY"
-        return False, f"sozlanmagan ({key} yo'q yoki noto'g'ri)"
+    if not OPENAI_API_KEY:
+        return False, "sozlanmagan (OPENAI_API_KEY yo'q)"
     from gold_set import GOLD, outcome
     from llm_classifier import candidate_models
     from store import load_ledger, load_pending
@@ -83,7 +81,7 @@ def check_llm(provider):
             or load_ledger()["label_model"].dropna().tolist())
     errors = []
     try:
-        models = candidate_models(used[-1] if used else None, provider)[:2]
+        models = candidate_models(used[-1] if used else None)[:2]
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"
     deadline = time.time() + LLM_CHECK_SECONDS
@@ -136,9 +134,8 @@ def notify(text):
 
 
 def main() -> int:
-    name = {"openai": "OpenAI", "gemini": "Gemini"}[LLM_PROVIDER]
     results = []
-    for title, fn in [("Telegram", check_telegram), (name, lambda: check_llm(LLM_PROVIDER)),
+    for title, fn in [("Telegram", check_telegram), ("OpenAI", check_llm),
                       ("Google Sheets", check_sheets)]:
         say(f"{title}...")
         results.append((title, *fn()))

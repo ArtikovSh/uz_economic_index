@@ -58,7 +58,7 @@ soni bo'yicha hisoblanadi, kunlik qiymatlarning o'rtachasi emas.
 
 ---
 
-## 3. Tasniflash — OpenAI yoki Gemini (`llm_classifier.py`, `prompts.py`)
+## 3. Tasniflash — OpenAI (`llm_classifier.py`, `prompts.py`)
 
 Har bir post bir marta belgilanadi (belgi versiyasi `v10`: transportning kundalik ishi,
 xavfsizligi va qulayligi — ish vaqti va bayram jadvallari, bayram uchun qo'shimcha reyslar,
@@ -75,15 +75,12 @@ tushumining o'sishi soliq oshishi emas; salomatlik va uy-ro'zg'or mahsulotlari r
 ular uchun qayta pul to'lanmaydi), Xabarlar va Indekslar jadvallari, baza va Sheets qaytadan
 yoziladi. Run to'xtab qolsa, olingan belgilar `data/relabel.csv` da qoladi va keyingi run
 ulardan davom etadi. Bu jadvallar o'zgarmasligi qoidasidan yagona istisno.
-Postlarni bitta model belgilaydi:
-- `OPENAI_API_KEY` da OpenAI kaliti (`sk-...`) bo'lsa — OpenAI (`gpt-6-luna`, u ishlamasa
-  `gpt-5-mini`). Javob qat'iy JSON sxema bo'yicha olinadi, OpenAI postlarni saqlamaydi
-  (`store: false`).
-- aks holda, yoki `LLM_PROVIDER=gemini` bo'lsa — Gemini.
 
-Ikkalasi ham bir xil prompt va sxemani oladi. Prompt modelni indeks
-belgilarni ishlatadigan tartibda yuritadi: reklama → dayjest → iqtisodiy → xorijiy →
-mavzu → sentiment → sarlavha.
+Postlarni OpenAI belgilaydi: `gpt-6-luna`, u ishlamasa `gpt-5-mini`. Javob qat'iy JSON sxema
+bo'yicha olinadi, OpenAI postlarni saqlamaydi (`store: false`).
+
+Prompt modelni indeks belgilarni ishlatadigan tartibda yuritadi: reklama → dayjest →
+iqtisodiy → xorijiy → mavzu → sentiment → sarlavha.
 
 | Maydon | Ma'nosi |
 |--------|---------|
@@ -164,9 +161,8 @@ model javobidan qat'i nazar reklama hisoblanadi.
 Har bir belgi uni bergan modelni (`label_model`) va versiyasini (`label_version`) saqlaydi.
 
 **Kvota va narx:**
-- Gemini'ning eng yangi Flash modelida bepul limit kuniga taxminan 20 so'rov. Shuning
-  uchun bitta so'rovda 50 ta post yuboriladi, bu kuniga ~1 000 post.
-- OpenAI pullik, lekin kunlik limiti yo'q. `gpt-6-luna` narxi 1M token uchun $0.10
+- Bitta so'rovda 25 ta post yuboriladi: javob tezroq keladi va so'rov vaqt chegarasiga tushmaydi.
+- OpenAI pullik, kunlik limiti yo'q. `gpt-6-luna` narxi 1M token uchun $0.10
   (kirish) va $0.50 (chiqish). Kuniga ~150 post uchun xarajat oyiga taxminan bir dollar.
 - Kunlik oqim ~150 post, ya'ni 3–4 so'rov.
 - OpenAI'ga bir vaqtda 4 tagacha so'rov yuboriladi, bitta run'da 240 tagacha (6 000 post),

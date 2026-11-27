@@ -56,15 +56,6 @@ create table if not exists accounts (
     failed_logins  integer     not null default 0,
     locked_until   timestamptz
 );
-do $$
-begin
-    if exists (select 1 from pg_constraint where conrelid = 'accounts'::regclass
-               and conname = 'accounts_role_check' and position('leader' in pg_get_constraintdef(oid)) = 0) then
-        alter table accounts drop constraint accounts_role_check;
-        alter table accounts add constraint accounts_role_check
-            check (role in ('analyst','economist','admin','leader'));
-    end if;
-end $$;
 create table if not exists access_requests (
     id             bigserial primary key,
     telegram_id    bigint      not null,

@@ -1,7 +1,7 @@
 name: eval
 
 # Manual quality check of the LLM labels: labels the 26 control posts + 174 random
-# real posts with the provider the pipeline uses (OpenAI: at "low" and "medium"
+# real posts with the model the pipeline uses (at "low" and "medium"
 # reasoning effort) and commits the labels and a report to eval/. No table is touched.
 # With a month (2026-01): a sample of that stored month is labelled again with the current
 # rules and compared with the stored labels (eval/COMPARE_<month>.md), before a costly rerun.
@@ -39,9 +39,6 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
           EVAL_MONTH: ${{ inputs.month }}
         run: python evaluate.py
 

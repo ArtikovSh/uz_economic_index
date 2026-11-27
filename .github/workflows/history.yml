@@ -47,9 +47,6 @@ jobs:
           TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
           LLM_MAX_REQUESTS: '6000'          # a busy month of many channels in one run
           LLM_TIME_BUDGET_MIN: '240'
           MONTHS: ${{ inputs.months }}
