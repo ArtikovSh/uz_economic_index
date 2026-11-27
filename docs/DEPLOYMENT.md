@@ -163,3 +163,20 @@ Muddat: 30 kun, 90 kun yoki muddatsiz; muddati tugagan yoki bloklangan login kir
 Jadvallar (`accounts`, `access_requests`, `auth_failures`) birinchi so'rovda avtomatik
 yaratiladi. Eski `app_users` jadvali endi ishlatilmaydi — oldingi foydalanuvchilarga yangi
 login berish kerak.
+
+## Botni almashtirish (yangi bot, yangi token)
+
+Ma'lumotlar, loginlar va sozlamalar o'zgarmaydi: loginlar Telegram hisobiga bog'langan, bot
+tokeniga emas. Tartib:
+
+1. Yangi botda bot egasi `/start` bosadi (bot egaga yoza olishi uchun).
+2. **Vercel** → *Settings → Environment Variables* → `TELEGRAM_BOT_TOKEN` = yangi token →
+   *Redeploy*.
+3. **GitHub** → *Settings → Secrets and variables → Actions* → `TELEGRAM_BOT_TOKEN` = yangi
+   token (quvur hisobotlari va `health` ogohlantirishlari shu bot orqali keladi).
+4. Yangi bot uchun webhook (yuqoridagi 2-qism, 6-qadam) — yangi token bilan.
+5. Eski botning webhook'ini o'chiring, aks holda uning xabarlari ham serverga kelaveradi:
+   `https://api.telegram.org/bot<ESKI_TOKEN>/deleteWebhook`
+6. Yangi botda `/setup`: nom, tavsif, buyruqlar, menyu tugmasi, avatar va Premium ikonkalar
+   yangi bot uchun qaytadan o'rnatiladi. Tavsif rasmi — @BotFather `/setdescriptionpic`.
+7. Foydalanuvchilar yangi botni ochib `/start` bosadi; login va parol qayta so'ralmaydi.

@@ -11,6 +11,7 @@ import re
 from datetime import date, timedelta
 from html import escape, unescape
 
+BRAND = "Sentiment Monitor"                        # bot name and message header in every language
 LANGS = ("uz", "ru", "en")
 LANG_NAMES = {"uz": "O‘zbekcha", "ru": "Русский", "en": "English"}
 
@@ -445,7 +446,7 @@ def topic_name(lang, key):
 
 
 def leader_home_text(lang, digest=True):
-    return ("<b>Sentiment Monitor</b>\n" + escape(tr(lang, "leader_home_intro")) + "\n"
+    return (f"<b>{BRAND}</b>\n" + escape(tr(lang, "leader_home_intro")) + "\n"
             + escape(tr(lang, "leader_home_on" if digest else "leader_home_off")))
 
 
@@ -655,7 +656,7 @@ def top_text(rows, data, lang, titles, parts, em=None):
 
 
 def welcome_text(lang, em=None, with_pick=True):
-    text = (f"{ic(em, 'logo')}<b>UZ Economic Index</b>\n{escape(tr(lang, 'brand_tag'))}.\n"
+    text = (f"{ic(em, 'logo')}<b>{BRAND}</b>\n{escape(tr(lang, 'brand_tag'))}.\n"
             f"{escape(tr(lang, 'about'))}")
     return text + (f"\n\n{ic(em, 'globe')}{escape(tr(lang, 'pick'))}" if with_pick else "")
 
@@ -676,7 +677,7 @@ def activated_text(acc, lang, em=None):
 
 
 def home_text(lang, em=None):
-    return (f"{ic(em, 'logo')}<b>UZ Economic Index</b>\n{escape(tr(lang, 'brand_tag'))}.\n\n"
+    return (f"{ic(em, 'logo')}<b>{BRAND}</b>\n{escape(tr(lang, 'brand_tag'))}.\n\n"
             f"{ic(em, 'bell')}{escape(tr(lang, 'morning'))}")
 
 

@@ -531,12 +531,12 @@ def test_summaries_and_morning_digest(server, fresh_db, monkeypatch):
 
 def test_setup_profile_and_premium_icons(fresh_db):
     index.ensure_schema()
-    calls, sets = [], {}
+    calls, sets, me = [], {}, {"username": "uzei_bot"}
 
     def fake(method, params=None, files=None):
         calls.append(method)
         if method == "getMe":
-            return {"username": "uzei_bot"}
+            return me
         if method == "getStickerSet":
             if params["name"] not in sets:
                 raise index.botsetup.TgError("Bad Request: STICKERSET_INVALID")
@@ -565,6 +565,12 @@ def test_setup_profile_and_premium_icons(fresh_db):
     calls.clear()
     assert "Avatar — o‘zgarmagan" in run()                          # same picture, sets already there
     assert "setMyProfilePhoto" not in calls and "createNewStickerSet" not in calls
+    calls.clear()
+    me["username"] = "sentiment_bot"                                # a new bot (token) gets everything again
+    assert "Avatar — tayyor" in run()
+    assert "setMyProfilePhoto" in calls and calls.count("createNewStickerSet") == 2
+    index._EMOJI_IDS = None                                         # as handle_setup does after a run
+    assert index.emoji()["t"]["logo"] == "uzei_t2_by_sentiment_bot-0"
 
 
 def test_top_posts_headline_and_short_text():

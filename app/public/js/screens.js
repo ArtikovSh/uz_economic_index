@@ -10,7 +10,7 @@ export function renderLogin(root, nav) {
     <main class="screen login${shown ? '' : ' fade'}">
       <div class="lang-row"><div class="seg compact" role="group" aria-label="Til">${segHTML(LANGS, lang(), 'lang')}</div></div>
       <div class="login-center">
-        <div class="brand">${logo(60)}<div><h1>UZ Economic Index</h1><p>${esc(t('auth.tag'))}</p></div></div>
+        <div class="brand">${logo(60)}<div><h1>Sentiment Monitor</h1><p>${esc(t('auth.tag'))}</p></div></div>
         <form class="card form" id="form" novalidate>
           <div class="field">
             <label for="login">${esc(t('auth.login'))}</label>
@@ -162,7 +162,7 @@ export function renderOutside(root) {
   setBack(null);
   root.innerHTML = `
   <main class="screen fade">
-    <div class="center-msg">${logo(60)}<h2>UZ Economic Index</h2><p>${esc(t('outside.text'))}</p></div>
+    <div class="center-msg">${logo(60)}<h2>Sentiment Monitor</h2><p>${esc(t('outside.text'))}</p></div>
   </main>`;
 }
 

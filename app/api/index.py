@@ -1127,7 +1127,7 @@ class handler(BaseHTTPRequestHandler):
         init = self.headers.get("X-Telegram-Init-Data", "")
         if not init:
             self.send_response(200); self.end_headers()
-            self.wfile.write(b"UZ Economic Index bot is running.")
+            self.wfile.write(f"{bot.BRAND} bot is running.".encode())
             return
         user = self._user(init)
         if not user:

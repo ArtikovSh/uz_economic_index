@@ -17,9 +17,9 @@ returns the bytes of one of the Mini App's own static files.
 import hashlib
 import json
 
-from _bot import GLYPHS, LANGS, T, TILES, COMMANDS
+from _bot import BRAND, GLYPHS, LANGS, T, TILES, COMMANDS
 
-NAME = "UZ Economic Index"
+NAME = BRAND
 # (key, set name prefix, icons, needs_repainting). Telegram keeps a set's pictures, so new
 # pictures go into a set with a new prefix; the old set is deleted.
 SETS = (("t", "uzei_t2", TILES, False), ("g", "uzei_g", GLYPHS, True))
@@ -83,8 +83,9 @@ def menu_button(call, url):
 
 
 def photo(call, q, fetch, base):
+    """Uploads the avatar when the picture or the bot (a new token) changed since the last upload."""
     png = fetch(base + "/bot/avatar.png")
-    digest = hashlib.sha256(png).hexdigest()
+    digest = call("getMe")["username"] + ":" + hashlib.sha256(png).hexdigest()
     if _setting(q, "avatar_sha") == digest:
         return False
     call("setMyProfilePhoto", {"photo": {"type": "static", "photo": "attach://avatar"}},
@@ -126,7 +127,7 @@ def emoji_work(call, owner_id, em):
     """Telegram turns a custom emoji into its plain fallback when the bot may not use it."""
     eid = em["t"]["logo"]
     msg = call("sendMessage", {"chat_id": int(owner_id), "parse_mode": "HTML",
-                               "text": f'<tg-emoji emoji-id="{eid}">{TILES["logo"]}</tg-emoji> UZ Economic Index',
+                               "text": f'<tg-emoji emoji-id="{eid}">{TILES["logo"]}</tg-emoji> {NAME}',
                                "disable_notification": True})
     try:
         call("deleteMessage", {"chat_id": int(owner_id), "message_id": msg["message_id"]})
