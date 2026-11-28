@@ -135,20 +135,39 @@ systemctl enable uzei-app uzei-backup.timer >/dev/null 2>&1
 systemctl restart uzei-app
 systemctl start uzei-backup.timer
 
+# Caddy runs as the user "caddy" and must be able to write its access log. The check runs as
+# that user too: run as root it would create the log file owned by root, and Caddy would then
+# refuse to start (that is what happened on the first install).
+install -d -o caddy -g caddy -m 755 /var/log/caddy
+touch /var/log/caddy/uzei.log
+chown caddy:caddy /var/log/caddy/uzei.log*
 sed "s/__DOMAIN__/$DOMAIN/" "$SRC/deploy/Caddyfile" > /etc/caddy/Caddyfile
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+sudo -u caddy env HOME=/var/lib/caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 systemctl enable caddy >/dev/null 2>&1
-systemctl reload caddy 2>/dev/null || systemctl restart caddy
+if systemctl is-active --quiet caddy; then
+  systemctl reload caddy || systemctl restart caddy
+else
+  systemctl restart caddy
+fi
 
 # ------------------------------------------------------------------- check ---
 step "check"
+app_ok() { curl -fsS -o /dev/null -m 5 "http://127.0.0.1:8000/api/index?health=1"; }
+for i in $(seq 1 20); do app_ok && break; sleep 1; done
+if ! app_ok; then
+  journalctl -u uzei-app -n 30 --no-pager || true
+  echo "::error::the app does not answer on 127.0.0.1:8000 (see the log above)"
+  exit 1
+fi
+# Caddy answers plain HTTP for the domain with a redirect to HTTPS, even before it has a certificate
+WEB=000
 for i in $(seq 1 20); do
-  if curl -fsS -o /dev/null "http://127.0.0.1:8000/api/index?health=1"; then
-    note "Release $REL is running on https://$DOMAIN (PostgreSQL $(sudo -u postgres psql -tAc 'show server_version' | cut -d' ' -f1), $(caddy version | cut -d' ' -f1))"
-    exit 0
-  fi
+  WEB=$(curl -s -o /dev/null -w '%{http_code}' -m 5 -H "Host: $DOMAIN" http://127.0.0.1/ || true)
+  [ "$WEB" != 000 ] && break
   sleep 1
 done
-journalctl -u uzei-app -n 30 --no-pager || true
-echo "::error::the app does not answer on 127.0.0.1:8000 (see the log above)"
-exit 1
+if [ "$WEB" = 000 ]; then
+  echo "::error::Caddy does not answer on port 80 (service: $(systemctl is-active caddy || true))"
+  exit 1
+fi
+note "Release $REL is running on https://$DOMAIN (PostgreSQL $(sudo -u postgres psql -tAc 'show server_version' | cut -d' ' -f1), $(caddy version | cut -d' ' -f1))"
