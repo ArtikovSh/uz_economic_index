@@ -1,0 +1,12 @@
+# 09:00, 10:00 and 13:00 Tashkent (UTC+5), as Vercel's cron: the day's card at 09:00, leaders'
+# weekly text from 10:00, 13:00 catches anyone missed. Each summary goes once (bot_users).
+[Unit]
+Description=Sentiment Monitor morning summaries (09:00, 10:00, 13:00 Tashkent)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+OnCalendar=*-*-* 05:00:00 UTC
+OnCalendar=*-*-* 08:00:00 UTC
+
+[Install]
+WantedBy=timers.target

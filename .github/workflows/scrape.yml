@@ -53,13 +53,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # Supabase until the bot moves to the own server, then the server's database (deploy/db_route.sh)
+      - name: Choose the database
+        id: db
+        continue-on-error: true
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash deploy/db_route.sh
+
       # Manual only: collect missed days before later days are finalised (backfill.py).
       - name: Collect missed days
         id: backfill
-        if: inputs.backfill_days != '' && !inputs.rebuild
+        if: inputs.backfill_days != '' && !inputs.rebuild && steps.db.outcome == 'success'
         continue-on-error: true
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
@@ -80,10 +89,9 @@ jobs:
 
       - name: Run pipeline
         id: pipeline
-        if: '!inputs.rebuild'
+        if: ${{ !inputs.rebuild && steps.db.outcome == 'success' }}
         continue-on-error: true
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
@@ -91,12 +99,10 @@ jobs:
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}      # optional pin; empty = gpt-6-luna
         run: python main.py
 
-      - name: Sync to Supabase (no-op if SUPABASE_DB_URL unset)
+      - name: Sync to the database
         id: sync
-        if: always()
+        if: always() && steps.db.outcome == 'success'
         continue-on-error: true
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python sync_to_db.py ${{ inputs.rebuild && steps.rebuild.outcome == 'success' && '--full' || '' }}
 
       - name: Sync to Google Sheets (no-op if secrets unset)
@@ -132,7 +138,7 @@ jobs:
           fi
 
       - name: Alert on Telegram
-        if: steps.pipeline.outcome == 'failure' || steps.rebuild.outcome == 'failure' || steps.backfill.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.sheets.outcome == 'failure'
+        if: steps.db.outcome == 'failure' || steps.pipeline.outcome == 'failure' || steps.rebuild.outcome == 'failure' || steps.backfill.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.sheets.outcome == 'failure'
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.BOT_ADMIN_ID }}
@@ -146,8 +152,10 @@ jobs:
           Rebuild stopped, the tables were not changed (see the log); run it again."
           [ "${{ steps.backfill.outcome }}" = "failure" ] && DETAILS="$DETAILS
           Missed days could not be collected (see the log)."
+          [ "${{ steps.db.outcome }}" = "failure" ] && DETAILS="$DETAILS
+          The own server did not answer, so nothing was collected (see the log)."
           [ "${{ steps.sync.outcome }}" = "failure" ] && DETAILS="$DETAILS
-          Supabase sync failed."
+          Database sync failed."
           [ "${{ steps.sheets.outcome }}" = "failure" ] && DETAILS="$DETAILS
           Google Sheets sync failed."
           curl -s -o /dev/null -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
@@ -157,5 +165,5 @@ jobs:
           ${RUN_URL}"
 
       - name: Mark the job as failed
-        if: steps.pipeline.outcome == 'failure' || steps.rebuild.outcome == 'failure' || steps.backfill.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.sheets.outcome == 'failure'
+        if: steps.db.outcome == 'failure' || steps.pipeline.outcome == 'failure' || steps.rebuild.outcome == 'failure' || steps.backfill.outcome == 'failure' || steps.sync.outcome == 'failure' || steps.sheets.outcome == 'failure'
         run: exit 1

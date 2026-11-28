@@ -185,7 +185,7 @@ tokeniga emas. Tartib:
 
 Server: Ubuntu 24.04, 1 yadro, 4 GB, 80 GB. Unga hech kim qo'lda ulanmaydi: o'rnatish va
 yangilashni GitHub'ning `server` workflow'i SSH orqali bajaradi (`deploy/setup.sh`):
-PostgreSQL 17 (faqat ichki, parolsiz), bot va Mini App API (`deploy/serve.py`, systemd
+PostgreSQL 17 (faqat ichki: ilova parolsiz, GitHub tunnel orqali parol bilan), bot va Mini App API (`deploy/serve.py`, systemd
 `uzei-app`), HTTPS (Caddy), firewall (22, 80, 443), faqat kalit bilan SSH, fail2ban,
 avtomatik xavfsizlik yangilanishlari va har kecha 03:30 da baza nusxasi
 (`/var/backups/uzei`, 14 kun). Manzil: `https://<IP chiziqcha bilan>.sslip.io` yoki
@@ -203,3 +203,22 @@ Birinchi marta (bir martalik):
 
 Bot server'ga o'tkazilgunicha Vercel'da ishlayveradi: bu workflow Telegram'ga tegmaydi.
 Yangilash: o'sha workflow'ni qayta ishga tushirish (`copy_data` siz — server bazasi saqlanadi).
+
+### Botni serverga o'tkazish (bir martalik)
+
+*Actions → server → Run workflow*, `cutover` belgilangan holda. Ketma-ketlik:
+
+1. Supabase'dan oxirgi nusxa (`deploy/copy_db.sh`; har jadvalning qatorlar soni tekshiriladi).
+2. `deploy/cutover.sh`: avval `https://<domen>` serverning o'zida sertifikat bilan javob
+   berishini tekshiradi, so'ng Telegram webhook'ini serverga qo'yadi (server yaratgan
+   `WEBHOOK_SECRET` bilan, oldingi xabar turlari saqlanadi) va menyu tugmasini serverdagi
+   Mini App'ga ulaydi. Oldingi webhook manzili `/etc/uzei/previous_webhook` da saqlanadi.
+3. Shu paytdan boshlab:
+   - quvur, `history` va `check` workflow'lari server bazasiga SSH tunnel orqali yozadi
+     (`deploy/db_route.sh`; baza internetga ochilmaydi). Supabase eski nusxa bo'lib qoladi;
+   - `copy_db.sh` boshqa hech narsa ko'chirmaydi, chunki server ma'lumoti yangiroq;
+   - ertalabki xulosa serverdan 09:00, 10:00, 13:00 da (Toshkent) yuboriladi
+     (`deploy/uzei-digest.timer`). Vercel cron'i ham ishlayveradi, lekin xulosa faqat webhook
+     ko'rsatgan joydan ketadi (`webhook_here`), shuning uchun hech kim uni ikki marta olmaydi.
+
+`health` workflow'i webhook manzilini Telegram'dan oladi, shuning uchun o'zi serverni tekshira boshlaydi.

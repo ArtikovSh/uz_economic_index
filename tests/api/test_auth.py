@@ -521,6 +521,14 @@ def test_summaries_and_morning_digest(server, fresh_db, monkeypatch):
         assert call(server.replace("/api/index", "/api/index?cron=digest"), U(1), init="")[0] == 401
         monkeypatch.setattr(index, "CRON_SECRET", "s3cret")
         req = urllib.request.Request(server + "?cron=digest", headers={"Authorization": "Bearer s3cret"})
+        hook = {"url": "https://old-home.example.app/api/index"}
+        monkeypatch.setattr(index, "tg", lambda method, params=None, files=None, timeout=30: hook)
+        with urllib.request.urlopen(req, timeout=20) as r:          # the bot has moved elsewhere
+            assert json.loads(r.read()) == {"ok": True, "sent": 0, "skipped": "webhook elsewhere"}
+        hook["url"] = "https://uzei.example.app/api/index"          # the webhook points here (WEBAPP_URL)
+        with urllib.request.urlopen(req, timeout=20) as r:
+            assert json.loads(r.read()) == {"ok": True, "sent": 0, "day": "2026-10-04", "week": "2026-09-28"}
+        hook["url"] = server.replace("http://", "https://")         # ... or to the address the cron called
         with urllib.request.urlopen(req, timeout=20) as r:
             assert json.loads(r.read()) == {"ok": True, "sent": 0, "day": "2026-10-04", "week": "2026-09-28"}
     finally:

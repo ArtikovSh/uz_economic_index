@@ -1,0 +1,14 @@
+# The morning summaries from the own server (what Vercel's cron did, app/vercel.json).
+# The app sends them only while the bot's webhook points to this server (webhook_here in
+# app/api/index.py), so this can run before the move without sending anything.
+[Unit]
+Description=Sentiment Monitor morning summaries
+After=uzei-app.service
+Requires=uzei-app.service
+
+[Service]
+Type=oneshot
+User=uzei
+Group=uzei
+EnvironmentFile=/etc/uzei/app.env
+ExecStart=/usr/bin/curl -fsS --max-time 900 -H "Authorization: Bearer ${CRON_SECRET}" http://127.0.0.1:8000/api/index?cron=digest

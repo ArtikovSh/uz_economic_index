@@ -1,10 +1,11 @@
 name: server
 
 # Installs or updates the project on its own server (InterServer VPS, Ubuntu 24.04) over SSH:
-# PostgreSQL, the bot and Mini App API, HTTPS (Caddy), firewall and nightly dumps — see
-# deploy/setup.sh. With "copy_data" it also copies the database from Supabase (deploy/copy_db.sh).
-# The bot keeps running on Vercel until its webhook is moved to the server; this workflow
-# never touches Telegram.
+# PostgreSQL, the bot and Mini App API, HTTPS (Caddy), firewall, nightly dumps and the morning
+# summaries timer — see deploy/setup.sh. With "copy_data" it also copies the database from
+# Supabase (deploy/copy_db.sh). With "cutover" it makes the last copy and moves the bot here
+# (deploy/cutover.sh): Telegram's webhook and the menu button; from then on the pipeline writes
+# to the server's database (deploy/db_route.sh). Without "cutover" it never touches Telegram.
 #
 # Secrets: SERVER_HOST (the server's IP), SERVER_SSH_KEY (private key whose public half is
 # deploy/authorized_keys, put on the server once through the provider's console).
@@ -16,6 +17,10 @@ on:
     inputs:
       copy_data:
         description: "Copy the database from Supabase to the server (replaces the server's copy)"
+        type: boolean
+        default: false
+      cutover:
+        description: "Move the bot here: last copy from Supabase, then Telegram's webhook and the menu button (deploy/cutover.sh)"
         type: boolean
         default: false
 
@@ -79,13 +84,18 @@ jobs:
           echo "DOMAIN=$DOMAIN" >> "$GITHUB_ENV"
           ssh root@"$HOST" "DOMAIN=$DOMAIN REL=$REL bash /opt/uzei/releases/$REL/deploy/setup.sh"
 
+      # After the move (deploy/cutover.sh) copy_db.sh copies nothing: the server's data is newer.
       - name: Copy the database from Supabase
-        if: inputs.copy_data
+        if: inputs.copy_data || inputs.cutover
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Secret SUPABASE_DB_URL is not set."; exit 1; fi
           printf '%s\n' "$SUPABASE_DB_URL" | ssh root@"$HOST" 'bash /opt/uzei/current/deploy/copy_db.sh'
+
+      - name: Move the bot to the server
+        if: inputs.cutover
+        run: ssh root@"$HOST" "DOMAIN=$DOMAIN bash /opt/uzei/current/deploy/cutover.sh"
 
       - name: Check from outside
         run: |

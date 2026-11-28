@@ -102,6 +102,10 @@ if [ ! -f /etc/uzei/generated.env ]; then      # made once, kept across updates
     > /etc/uzei/generated.env
   umask 022
 fi
+# The pipeline (GitHub Actions) reaches the database through an SSH tunnel to 127.0.0.1:5432,
+# where PostgreSQL asks for a password; deploy/db_route.sh reads it over SSH. Not open outside.
+[ -f /etc/uzei/db_password ] || (umask 077; openssl rand -hex 24 > /etc/uzei/db_password)
+printf "alter role uzei password '%s';\n" "$(cat /etc/uzei/db_password)" | sudo -u postgres psql -X -q
 {
   echo "# written by deploy/setup.sh; edit secrets in GitHub, not here"
   cat /etc/uzei/secrets.env /etc/uzei/generated.env
@@ -129,11 +133,14 @@ step "services"
 install -m 644 "$SRC/deploy/uzei-app.service" /etc/systemd/system/uzei-app.service
 install -m 644 "$SRC/deploy/uzei-backup.service" /etc/systemd/system/uzei-backup.service
 install -m 644 "$SRC/deploy/uzei-backup.timer" /etc/systemd/system/uzei-backup.timer
+install -m 644 "$SRC/deploy/uzei-digest.service" /etc/systemd/system/uzei-digest.service
+install -m 644 "$SRC/deploy/uzei-digest.timer" /etc/systemd/system/uzei-digest.timer
 install -d -o uzei -g uzei -m 750 /var/backups/uzei
 systemctl daemon-reload
-systemctl enable uzei-app uzei-backup.timer >/dev/null 2>&1
+# the summaries timer runs from the start: the app sends only while the webhook points here
+systemctl enable uzei-app uzei-backup.timer uzei-digest.timer >/dev/null 2>&1
 systemctl restart uzei-app
-systemctl start uzei-backup.timer
+systemctl start uzei-backup.timer uzei-digest.timer
 
 # Caddy runs as the user "caddy" and must be able to write its access log. The check runs as
 # that user too: run as root it would create the log file owned by root, and Caddy would then

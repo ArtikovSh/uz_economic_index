@@ -1,7 +1,7 @@
 name: history
 
 # Build the archive month by month (history.py): collect every active channel for the given
-# months, label the posts, recompute the indices, then update Supabase, Google Sheets and the
+# months, label the posts, recompute the indices, then update the database, Google Sheets and the
 # repository. The owner gets a short report from the bot when the run ends.
 # "fresh" starts the archive anew: everything collected before is removed.
 
@@ -37,11 +37,19 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      # Supabase until the bot moves to the own server, then the server's database (deploy/db_route.sh)
+      - name: Choose the database
+        id: db
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash deploy/db_route.sh
+
       - name: Collect and label
         id: history
         continue-on-error: true
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
@@ -52,12 +60,10 @@ jobs:
           MONTHS: ${{ inputs.months }}
         run: python history.py "$MONTHS" ${{ inputs.fresh && '--fresh' || '' }}
 
-      - name: Sync to Supabase
+      - name: Sync to the database
         id: sync
         if: steps.history.outcome == 'success'
         continue-on-error: true
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python sync_to_db.py ${{ inputs.fresh && '--full' || '--indices' }}
 
       - name: Sync to Google Sheets
@@ -105,7 +111,7 @@ jobs:
           [ "${{ steps.history.outcome }}" = "failure" ] && EXTRA="$EXTRA
           Yig'ish to'xtadi (logni ko'ring); ma'lumot o'zgarmadi yoki yarim yo'lda saqlandi - qayta ishga tushiring."
           [ "${{ steps.sync.outcome }}" = "failure" ] && EXTRA="$EXTRA
-          Supabase'ga yozilmadi."
+          Bazaga yozilmadi."
           [ "${{ steps.sheets.outcome }}" = "failure" ] && EXTRA="$EXTRA
           Google Sheets'ga yozilmadi."
           curl -s -o /dev/null -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \

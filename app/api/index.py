@@ -7,7 +7,8 @@ method and header:
                                     (needs the X-Telegram-Init-Data header)
   * GET   /api/index             -> Mini App data JSON (needs X-Telegram-Init-Data),
                                     or a health message in a plain browser.
-  * GET   /api/index?cron=digest -> morning summaries (Vercel cron, needs CRON_SECRET)
+  * GET   /api/index?cron=digest -> morning summaries (Vercel cron or the own server's timer,
+                                    needs CRON_SECRET; only where the bot's webhook points)
 
 Index figures come from the `indices` table (one row per closed day / week / month /
 quarter / year): EAI = % of non-ad posts that are economic, ESI = 100*(pos-neg)/econ.
@@ -431,8 +432,20 @@ def send_details(chat_id, what, ref, lang, em):
     return send(chat_id, bot.top_text(rows, data, lang, names, post_parts, em))
 
 
+def webhook_here(host=""):
+    """Is this deployment the bot's live one? Telegram sends the bot's updates to one address;
+    the morning summaries go only from there. So while the bot moves between Vercel and its own
+    server (deploy/cutover.sh), and after a move back, both can keep their timers and nobody
+    gets a summary twice. `host`: the address this request came to. Without WEBAPP_URL there is
+    nothing to compare with: True. Telegram unreachable -> TgError (no summary until it answers)."""
+    if not WEBAPP_URL:
+        return True
+    hook = urlparse(tg("getWebhookInfo").get("url") or "").hostname
+    return bool(hook) and hook in {urlparse(WEBAPP_URL).hostname, host.split(":")[0].lower()}
+
+
 def run_digest(now=None):
-    """Morning summaries (Vercel cron): the latest closed day, and the latest closed week when
+    """Morning summaries (cron): the latest closed day, and the latest closed week when
     it is new, to every signed-in user and the owner who keep them on. Each goes once.
     `now`: Tashkent time (tests); leaders get the week only from LEADER_WEEK_HOUR."""
     ensure_schema()
@@ -1130,11 +1143,14 @@ class handler(BaseHTTPRequestHandler):
             return self._json(500, {"error": "server"})
 
     def _cron(self):
-        """Vercel cron (vercel.json): the morning summaries. Only with the CRON_SECRET it sends."""
+        """The morning summaries: Vercel cron (vercel.json) or the server's timer
+        (deploy/uzei-digest.timer). Only with the CRON_SECRET, and only where the webhook points."""
         if not CRON_SECRET or not hmac.compare_digest(self.headers.get("Authorization", ""),
                                                       f"Bearer {CRON_SECRET}"):
             return self._json(401, {"ok": False, "error": "unauthorized"})
         try:
+            if not webhook_here(self.headers.get("Host", "")):
+                return self._json(200, {"ok": True, "sent": 0, "skipped": "webhook elsewhere"})
             return self._json(200, run_digest())
         except Exception as e:
             import traceback

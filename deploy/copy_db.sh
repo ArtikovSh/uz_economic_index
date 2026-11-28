@@ -8,6 +8,10 @@
 # rows as in Supabase does it replace the server's "uzei" database (the old one is kept
 # as uzei_prev until the next copy). Supabase itself is only read.
 set -euo pipefail
+if [ -f /etc/uzei/cutover ]; then      # deploy/cutover.sh: the bot and the pipeline write here now
+  echo "::notice::Nothing copied from Supabase: the bot already works with this server's database, and the copy would overwrite newer data."
+  exit 0
+fi
 IFS= read -r SRC
 [ -n "$SRC" ] || { echo "::error::no Supabase address on stdin"; exit 1; }
 SRC=${SRC/:6543\//:5432\/}       # pg_dump needs the session pooler, not the transaction one
