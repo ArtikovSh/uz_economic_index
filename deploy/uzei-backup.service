@@ -1,0 +1,8 @@
+[Unit]
+Description=Sentiment Monitor: nightly database dump (kept 14 days in /var/backups/uzei)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=uzei
+ExecStart=/bin/sh -c 'pg_dump -Fc -d uzei -f /var/backups/uzei/uzei-$(date +%%F).dump && find /var/backups/uzei -name "uzei-*.dump" -mtime +14 -delete'

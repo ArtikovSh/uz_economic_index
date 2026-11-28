@@ -1,0 +1,9 @@
+[Unit]
+Description=Sentiment Monitor: nightly database dump at 03:30 Tashkent
+
+[Timer]
+OnCalendar=*-*-* 22:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

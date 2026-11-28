@@ -1,0 +1,100 @@
+name: server
+
+# Installs or updates the project on its own server (InterServer VPS, Ubuntu 24.04) over SSH:
+# PostgreSQL, the bot and Mini App API, HTTPS (Caddy), firewall and nightly dumps — see
+# deploy/setup.sh. With "copy_data" it also copies the database from Supabase (deploy/copy_db.sh).
+# The bot keeps running on Vercel until its webhook is moved to the server; this workflow
+# never touches Telegram.
+#
+# Secrets: SERVER_HOST (the server's IP), SERVER_SSH_KEY (private key whose public half is
+# deploy/authorized_keys, put on the server once through the provider's console).
+# Optional variable SERVER_DOMAIN; empty = <ip with dashes>.sslip.io.
+# Results are written as notices/errors on the run page (readable without signing in).
+
+on:
+  workflow_dispatch:
+    inputs:
+      copy_data:
+        description: "Copy the database from Supabase to the server (replaces the server's copy)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOST: ${{ secrets.SERVER_HOST }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Connect to the server
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$SSH_KEY" ]; then
+            echo "::error::Secrets SERVER_HOST and SERVER_SSH_KEY are not set."; exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -T 30 -t ed25519 "$HOST" > ~/.ssh/known_hosts 2>/dev/null || true
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error::The server $HOST does not answer on port 22."; exit 1
+          fi
+          echo "::notice::Server host key $(ssh-keygen -lf ~/.ssh/known_hosts | cut -d' ' -f2)"
+          if ! ssh -o BatchMode=yes -o ConnectTimeout=30 root@"$HOST" true; then
+            echo "::error::The server refused the key: put deploy/authorized_keys into /root/.ssh/authorized_keys first."; exit 1
+          fi
+
+      - name: Upload the release
+        run: |
+          REL="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=10 HEAD)"
+          echo "REL=$REL" >> "$GITHUB_ENV"
+          git archive --format=tar.gz HEAD app deploy \
+            | ssh root@"$HOST" "set -e; d=/opt/uzei/releases/$REL; mkdir -p \$d; tar -xz -C \$d"
+
+      - name: Send the app's secrets
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          BOT_ADMIN_ID: ${{ secrets.BOT_ADMIN_ID }}
+        run: |
+          printf 'TELEGRAM_BOT_TOKEN=%s\nBOT_ADMIN_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$BOT_ADMIN_ID" \
+            | ssh root@"$HOST" 'umask 077; mkdir -p /etc/uzei; cat > /etc/uzei/secrets.env'
+
+      - name: Install or update
+        env:
+          SERVER_DOMAIN: ${{ vars.SERVER_DOMAIN }}
+        run: |
+          DOMAIN="$SERVER_DOMAIN"
+          [ -n "$DOMAIN" ] || DOMAIN="$(echo "$HOST" | tr . -).sslip.io"
+          echo "DOMAIN=$DOMAIN" >> "$GITHUB_ENV"
+          ssh root@"$HOST" "DOMAIN=$DOMAIN REL=$REL bash /opt/uzei/releases/$REL/deploy/setup.sh"
+
+      - name: Copy the database from Supabase
+        if: inputs.copy_data
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Secret SUPABASE_DB_URL is not set."; exit 1; fi
+          printf '%s\n' "$SUPABASE_DB_URL" | ssh root@"$HOST" 'bash /opt/uzei/current/deploy/copy_db.sh'
+
+      - name: Check from outside
+        run: |
+          CODE=$(curl -s -o health.json -w '%{http_code}' --max-time 30 --retry 6 --retry-delay 10 \
+                 --retry-all-errors "https://$DOMAIN/api/index?health=1" || true)
+          PAGE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://$DOMAIN/" || true)
+          if [ "$CODE" = "200" ] && [ "$PAGE" = "200" ]; then
+            echo "::notice::https://$DOMAIN is up: Mini App page $PAGE, API with database $CODE"
+          else
+            echo "::error::https://$DOMAIN check failed: API $CODE, page $PAGE (HTTPS certificate or app problem)"
+            exit 1
+          fi

@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -71,6 +72,9 @@ FINAL_DAYS = "(select start_date from indices where period_type='kun')"
 
 # ------------------------------------------------------------------ database ---
 _CONN = None
+# On Vercel an instance runs one request at a time; on the own server (deploy/serve.py)
+# requests run in parallel threads, so they take turns on the one connection.
+_DB_LOCK = threading.RLock()
 
 
 def _rows(cur):
@@ -83,20 +87,21 @@ def _run(work):
     round trips, more than the queries themselves, so it is kept while the instance lives; a
     connection the pooler dropped is reopened once. Autocommit: every statement stands alone."""
     global _CONN
-    for attempt in (0, 1):
-        if _CONN is None or _CONN.closed:
-            _CONN = psycopg.connect(DB_URL, prepare_threshold=None, autocommit=True, connect_timeout=10)
-        try:
-            with _CONN.cursor() as cur:
-                return work(cur)
-        except psycopg.OperationalError:
+    with _DB_LOCK:
+        for attempt in (0, 1):
+            if _CONN is None or _CONN.closed:
+                _CONN = psycopg.connect(DB_URL, prepare_threshold=None, autocommit=True, connect_timeout=10)
             try:
-                _CONN.close()
-            except Exception:
-                pass
-            _CONN = None
-            if attempt:
-                raise
+                with _CONN.cursor() as cur:
+                    return work(cur)
+            except psycopg.OperationalError:
+                try:
+                    _CONN.close()
+                except Exception:
+                    pass
+                _CONN = None
+                if attempt:
+                    raise
 
 
 def q(sql, params=(), one=False):

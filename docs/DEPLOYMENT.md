@@ -180,3 +180,26 @@ tokeniga emas. Tartib:
 6. Yangi botda `/setup`: nom, tavsif, buyruqlar, menyu tugmasi, avatar va Premium ikonkalar
    yangi bot uchun qaytadan o'rnatiladi. Tavsif rasmi — @BotFather `/setdescriptionpic`.
 7. Foydalanuvchilar yangi botni ochib `/start` bosadi; login va parol qayta so'ralmaydi.
+
+## O'z server (InterServer VPS)
+
+Server: Ubuntu 24.04, 1 yadro, 4 GB, 80 GB. Unga hech kim qo'lda ulanmaydi: o'rnatish va
+yangilashni GitHub'ning `server` workflow'i SSH orqali bajaradi (`deploy/setup.sh`):
+PostgreSQL 17 (faqat ichki, parolsiz), bot va Mini App API (`deploy/serve.py`, systemd
+`uzei-app`), HTTPS (Caddy), firewall (22, 80, 443), faqat kalit bilan SSH, fail2ban,
+avtomatik xavfsizlik yangilanishlari va har kecha 03:30 da baza nusxasi
+(`/var/backups/uzei`, 14 kun). Manzil: `https://<IP chiziqcha bilan>.sslip.io` yoki
+`SERVER_DOMAIN` o'zgaruvchisi.
+
+Birinchi marta (bir martalik):
+
+1. InterServer → VPS → *View Desktop* (konsol): `root` va parol bilan kiring, so'ng:
+   `mkdir -p ~/.ssh; curl -fsSL https://raw.githubusercontent.com/ArtikovSh/uz_economic_index/main/deploy/authorized_keys >> ~/.ssh/authorized_keys`
+2. GitHub → *Settings → Secrets and variables → Actions* → yangi secret'lar:
+   `SERVER_HOST` = server IP manzili, `SERVER_SSH_KEY` = yopiq kalit (`deploy/authorized_keys`
+   dagi ochiq kalitning jufti).
+3. *Actions → server → Run workflow*, `copy_data` belgilangan holda: o'rnatadi va bazani
+   Supabase'dan ko'chiradi. Natija run sahifasidagi izohlarda.
+
+Bot server'ga o'tkazilgunicha Vercel'da ishlayveradi: bu workflow Telegram'ga tegmaydi.
+Yangilash: o'sha workflow'ni qayta ishga tushirish (`copy_data` siz — server bazasi saqlanadi).

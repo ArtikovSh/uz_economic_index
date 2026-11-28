@@ -1,0 +1,21 @@
+[Unit]
+Description=Sentiment Monitor: bot and Mini App API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=uzei
+Group=uzei
+EnvironmentFile=/etc/uzei/app.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/uzei/current/app
+ExecStart=/opt/uzei/venv/bin/python /opt/uzei/current/deploy/serve.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
