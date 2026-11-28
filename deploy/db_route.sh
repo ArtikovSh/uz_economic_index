@@ -34,6 +34,6 @@ fi
 
 echo "::add-mask::$STATE"
 "${SSH[@]}" -f -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
-  -L 127.0.0.1:15432:127.0.0.1:5432
+  -L 127.0.0.1:15432:127.0.0.1:5432 "root@$SERVER_HOST"
 use "postgresql://uzei:$STATE@127.0.0.1:15432/uzei"
 echo "Database: the own server's (through an SSH tunnel)"
