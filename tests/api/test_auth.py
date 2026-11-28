@@ -701,3 +701,32 @@ def test_admin_manages_channels(server, monkeypatch):
     call(server, U(150), "login", {"login": acc["account"]["login"], "password": acc["password"]})
     assert call(server, U(150), "channel_add", {"handle": "@x_news"})[0] == 403   # admins only
 
+
+
+def test_card_uploaded_by_another_bot_is_sent_again(monkeypatch):
+    """After a token change the cached file ids belong to the old bot: Telegram refuses them,
+    so the card is uploaded again and the new id replaces the old one."""
+    index.ensure_schema()
+    key = ("kun", f"2026-10-04#v{index.CARD_VERSION}", "uz")
+    index.q("insert into bot_cards (kind, period, lang, file_id) values (%s,%s,%s,%s)", (*key, "old-bot-id"))
+    calls = []
+
+    def fake_tg(method, params=None, files=None, timeout=30):
+        calls.append("upload" if files else params["photo"])
+        if not files and params["photo"] == "old-bot-id":
+            raise index.botsetup.TgError("Bad Request: wrong file identifier/HTTP URL specified")
+        return {"photo": [{"file_id": "small"}, {"file_id": "new-id"}]}
+    monkeypatch.setattr(index, "tg", fake_tg)
+    monkeypatch.setattr(index, "render_card", lambda data, lang, topics=False: b"png")
+    data = {"kind": "kun", "period": "2026-10-04"}
+    assert index.send_card(OWNER, data, "uz", "caption", None) is True
+    assert index.send_card(OWNER, data, "uz", "caption", None) is True
+    assert calls == ["old-bot-id", "upload", "new-id"]
+    assert index.q("select file_id from bot_cards where kind=%s and period=%s and lang=%s",
+                   key, one=True)["file_id"] == "new-id"
+
+    def blocked(method, params=None, files=None, timeout=30):       # other refusals keep the cache
+        raise index.botsetup.TgError("Forbidden: bot was blocked by the user")
+    monkeypatch.setattr(index, "tg", blocked)
+    assert index.send_card(OWNER, data, "uz", "caption", None) is False
+    assert index.q("select count(*) n from bot_cards", one=True)["n"] == 1

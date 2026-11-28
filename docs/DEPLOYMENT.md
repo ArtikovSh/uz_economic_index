@@ -181,6 +181,10 @@ tokeniga emas. Tartib:
    yangi bot uchun qaytadan o'rnatiladi. Tavsif rasmi — @BotFather `/setdescriptionpic`.
 7. Foydalanuvchilar yangi botni ochib `/start` bosadi; login va parol qayta so'ralmaydi.
 
+Karta rasmlari bir marta yuklanib, Telegram bergan raqam (`bot_cards`) bilan qayta yuboriladi.
+Bu raqamlar faqat yuklagan botda ishlaydi: yangi bot eski raqamni yuborganda Telegram rad etadi,
+shunda bot o'sha kartani o'zi qayta yuklaydi (`_cached_photo`). Qo'lda tozalash shart emas.
+
 ## O'z server (InterServer VPS)
 
 Server: Ubuntu 24.04, 1 yadro, 4 GB, 80 GB. Unga hech kim qo'lda ulanmaydi: o'rnatish va

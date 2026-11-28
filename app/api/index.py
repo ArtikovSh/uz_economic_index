@@ -309,14 +309,32 @@ def render_card(data, lang, topics=False):
         return None
 
 
+def _cached_photo(key, payload):
+    """sendPhoto with the uploaded copy cached under `key` (bot_cards): True/False when tried, None
+    when there is none to use, so the caller uploads. Telegram's file ids belong to the bot that
+    uploaded them: after a token change (a new bot) the old ones are refused, so a refused id is
+    dropped here and the card is uploaded again."""
+    row = q("select file_id from bot_cards where kind=%s and period=%s and lang=%s", key, one=True)
+    if not row:
+        return None
+    try:
+        return bool(tg("sendPhoto", {**payload, "photo": row["file_id"]}))
+    except botsetup.TgError as e:
+        if "file identifier" not in str(e).lower():
+            raise
+        print("cached card refused, uploading again:", e)
+        q("delete from bot_cards where kind=%s and period=%s and lang=%s", key)
+        return None
+
+
 def send_card(chat_id, data, lang, caption, kb, topics=False):
     """The card with its caption; each (card, period, language) is uploaded once, then reused."""
     key = (("topics-" if topics else "") + data["kind"], f"{data['period']}#v{CARD_VERSION}", lang)
-    row = q("select file_id from bot_cards where kind=%s and period=%s and lang=%s", key, one=True)
     payload = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML", **({"reply_markup": kb} if kb else {})}
     try:
-        if row:
-            return bool(tg("sendPhoto", {**payload, "photo": row["file_id"]}))
+        sent = _cached_photo(key, payload)
+        if sent is not None:
+            return sent
         png = render_card(data, lang, topics)
         if png is None:
             return send(chat_id, caption, reply_markup=kb)
@@ -379,11 +397,11 @@ def send_leader_card(chat_id, data, lang, caption):
     chosen = json.dumps([data["channels"], data["selected_topics"]], separators=(",", ":"), ensure_ascii=False)
     fingerprint = hashlib.sha256(chosen.encode()).hexdigest()[:16]
     key = ("leader", f"{data['kind']}:{data['start']}#v{CARD_VERSION}:{fingerprint}", lang)
-    row = q("select file_id from bot_cards where kind=%s and period=%s and lang=%s", key, one=True)
     payload = {"chat_id": chat_id, "caption": caption, "parse_mode": "HTML", "reply_markup": leader_kb(lang)}
     try:
-        if row:
-            return bool(tg("sendPhoto", {**payload, "photo": row["file_id"]}))
+        sent = _cached_photo(key, payload)
+        if sent is not None:
+            return sent
         import _card
         try:
             png = _card.render_leader({**data, "lang": lang})
