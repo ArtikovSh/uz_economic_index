@@ -94,6 +94,7 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .seg button { height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; padding: 0 8px; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 40, .14); }
 .seg.compact { display: inline-grid; border-radius: 10px; }
+.seg.grid2 { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .seg.compact button { height: 30px; font-size: 13px; padding: 0 11px; border-radius: 8px; }
 /* choices with long labels wrap to the next line instead of squeezing or scrolling sideways */
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -555,6 +556,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .leader-period { position: sticky; top: 0; z-index: 4; height: var(--leader-period-height); display: flex; flex-direction: column; gap: 6px;
   padding: 2px var(--leader-gutter) 6px; margin: 0 calc(-1 * var(--leader-gutter)); background: var(--bg); }
 .leader-seg { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 3px; gap: 3px; background: var(--seg); border-radius: 12px; }
+.leader-seg.grid2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .leader-seg button, .leader-tones button { border: 0; border-radius: 9px; background: transparent; min-width: 0; font-size: 13px; font-weight: 500; min-height: 36px; padding: 0 5px; color: var(--ink2); }
 .leader-seg button[aria-pressed="true"], .leader-tones button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .leader-date { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; }

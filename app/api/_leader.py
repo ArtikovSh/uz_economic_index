@@ -1,4 +1,5 @@
 """Account preferences and unweighted news counts for the leadership view."""
+import json
 from datetime import date, timedelta
 from math import floor
 
@@ -31,9 +32,22 @@ def valid_list(value, allowed, empty=True):
             and all(isinstance(v, str) and v in allowed for v in value))
 
 
+OWNER_KEY = "owner_leader_prefs"   # bot_settings row: the owner's own choices in the leaders' view
+
+
+def _owner_saved(q):
+    row = q("select value from bot_settings where key=%s", (OWNER_KEY,), one=True)
+    return dict(row["value"]) if row and isinstance(row["value"], dict) else None
+
+
 def prefs(q, account_id, telegram_id):
-    row = q("select channels, topics, onboarded from leader_prefs where account_id=%s",
-            (account_id,), one=True)
+    """account_id None: the owner looking as a leader; their choices are kept apart from
+    every account's (auth.owner_view)."""
+    if account_id is None:
+        row = _owner_saved(q)
+    else:
+        row = q("select channels, topics, onboarded from leader_prefs where account_id=%s",
+                (account_id,), one=True)
     row = row or {"channels": [], "topics": ["central_bank"], "onboarded": False}
     # Paused or deleted channels must not strand an existing account with an empty feed.
     available = set(active(q))
@@ -49,6 +63,13 @@ def set_prefs(q, account_id, telegram_id, body, topics):
     # Update only supplied fields, including when two settings requests overlap.
     fields = [k for k in ("channels", "topics", "onboarded") if k in body]
     values = [list(dict.fromkeys(body[k])) if isinstance(body[k], list) else body[k] for k in fields]
+    if account_id is None:                         # the owner: one settings row, merged
+        saved = _owner_saved(q) or {"channels": [], "topics": ["central_bank"], "onboarded": False}
+        saved.update(zip(fields, values))
+        q("""insert into bot_settings (key, value) values (%s, %s::jsonb)
+             on conflict (key) do update set value = excluded.value, changed_at = now()""",
+          (OWNER_KEY, json.dumps(saved)))
+        return {"ok": True, "prefs": prefs(q, account_id, telegram_id)}
     cols = ", ".join(["account_id"] + fields)
     placeholders = ", ".join(["%s"] * (len(fields) + 1))
     update = ", ".join([f"{k}=excluded.{k}" for k in fields] + ["updated_at=now()"])

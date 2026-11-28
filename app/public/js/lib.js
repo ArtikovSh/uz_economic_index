@@ -131,7 +131,7 @@ const D = {
     },
     roles: { analyst: 'Analitik', economist: 'Iqtisodchi', admin: 'Admin', leader: 'Rahbariyat' },
     time: { today: 'bugun, {hm}', yesterday: 'kecha, {hm}' },
-    dash: { title: 'Sentiment Monitor', sub: 'Ma’lumot 2 kun kechikish bilan', users: 'Admin paneli', account: 'Hisob', logout: 'Hisobdan chiqish' },
+    dash: { title: 'Sentiment Monitor', sub: 'Ma’lumot 2 kun kechikish bilan', users: 'Admin paneli', account: 'Hisob', logout: 'Hisobdan chiqish', view: 'Ko‘rinish' },
     tabs: { home: 'Asosiy', topics: 'Mavzular', posts: 'Xabarlar', method: 'Metodika' },
     period: { kun: 'Kun', hafta: 'Hafta', oy: 'Oy', chorak: 'Chorak', yil: 'Yil', open: 'Yakunlanmagan',
       prev: 'Oldingi davr', next: 'Keyingi davr', pick: 'Davrni tanlash' },
@@ -247,7 +247,7 @@ const D = {
     },
     roles: { analyst: 'Аналитик', economist: 'Экономист', admin: 'Админ', leader: 'Руководство' },
     time: { today: 'сегодня, {hm}', yesterday: 'вчера, {hm}' },
-    dash: { title: 'Sentiment Monitor', sub: 'Данные с задержкой 2 дня', users: 'Админ-панель', account: 'Аккаунт', logout: 'Выйти из аккаунта' },
+    dash: { title: 'Sentiment Monitor', sub: 'Данные с задержкой 2 дня', users: 'Админ-панель', account: 'Аккаунт', logout: 'Выйти из аккаунта', view: 'Вид' },
     tabs: { home: 'Главная', topics: 'Темы', posts: 'Новости', method: 'Методика' },
     period: { kun: 'День', hafta: 'Неделя', oy: 'Месяц', chorak: 'Квартал', yil: 'Год', open: 'Не завершён',
       prev: 'Предыдущий период', next: 'Следующий период', pick: 'Выбрать период' },
@@ -363,7 +363,7 @@ const D = {
     },
     roles: { analyst: 'Analyst', economist: 'Economist', admin: 'Admin', leader: 'Leadership' },
     time: { today: 'today, {hm}', yesterday: 'yesterday, {hm}' },
-    dash: { title: 'Sentiment Monitor', sub: 'Data with a 2-day lag', users: 'Admin panel', account: 'Account', logout: 'Sign out' },
+    dash: { title: 'Sentiment Monitor', sub: 'Data with a 2-day lag', users: 'Admin panel', account: 'Account', logout: 'Sign out', view: 'View as' },
     tabs: { home: 'Overview', topics: 'Topics', posts: 'News', method: 'Method' },
     period: { kun: 'Day', hafta: 'Week', oy: 'Month', chorak: 'Quarter', yil: 'Year', open: 'In progress',
       prev: 'Previous period', next: 'Next period', pick: 'Choose period' },
@@ -688,4 +688,32 @@ export function openSheet(root, title, html, mount) {
     wrap.querySelector('.head [data-close]').focus({ preventScroll: true });
   }
   return close;
+}
+
+// ------------------------------------------------------------ owner's view ----
+// The bot owner can look at the app through any role (to check what each role sees);
+// their rights stay, and the picker is there in every view (dashboard account, leader settings).
+export const VIEW_ROLES = ['admin', 'analyst', 'economist', 'leader'];
+
+export function viewPicker(current) {
+  return `<div class="field"><span class="label" id="viewLabel">${esc(t('dash.view'))}</span>
+    <div class="seg grid2" role="group" aria-labelledby="viewLabel">${VIEW_ROLES.map((r) =>
+      `<button type="button" data-view="${r}" aria-pressed="${r === current}">${esc(t('roles.' + r))}</button>`).join('')}</div></div>`;
+}
+
+export function bindViewPicker(root, current, done) {
+  const buttons = [...root.querySelectorAll('[data-view]')];
+  buttons.forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.view === current) return;
+    haptic();
+    buttons.forEach((x) => { x.disabled = true; });
+    try {
+      const r = await api('view', { role: b.dataset.view });
+      if (!r.ok) throw r;
+      done();
+    } catch (r) {
+      toast(errorText(r));
+      buttons.forEach((x) => { x.disabled = false; });
+    }
+  }));
 }

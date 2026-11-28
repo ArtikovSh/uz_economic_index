@@ -18,9 +18,12 @@ All functions take `q(sql, params=(), one=False)`, the app's query helper.
 import base64
 import hashlib
 import hmac
+import json
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
+
+import psycopg
 
 ROLES = ("analyst", "economist", "admin", "leader")
 TERMS = {"30": 30, "90": 90, "0": None}           # days; "0" = no expiry
@@ -180,10 +183,37 @@ def next_login(q, role):
 
 
 # ------------------------------------------------------------- identity ----
+VIEW_KEY = "owner_view"                            # bot_settings row: the owner's chosen view
+
+
+def owner_view(q):
+    """The role the owner sees the bot and the Mini App with (to check what each role sees);
+    admin unless they picked another one."""
+    try:
+        row = q("select value from bot_settings where key=%s", (VIEW_KEY,), one=True)
+    except psycopg.errors.UndefinedTable:          # before the bot's tables exist
+        return "admin"
+    role = row["value"].get("role") if row and isinstance(row["value"], dict) else None
+    return role if role in ROLES else "admin"
+
+
+def set_owner_view(q, role):
+    """Only the view changes: the owner stays the owner, may switch again from any view,
+    and no account is touched."""
+    if role not in ROLES:
+        return {"ok": False, "error": "bad_input"}
+    q("""insert into bot_settings (key, value) values (%s, %s::jsonb)
+         on conflict (key) do update set value = excluded.value, changed_at = now()""",
+      (VIEW_KEY, json.dumps({"role": role})))
+    return {"ok": True, "role": role}
+
+
 def principal(q, tg_id, owner_id):
-    """(state, account) for a verified Telegram user; state: ok | login | blocked | expired."""
+    """(state, account) for a verified Telegram user; state: ok | login | blocked | expired.
+    The owner (BOT_ADMIN_ID) gets the role of their chosen view, with "owner" kept."""
     if owner_id and str(tg_id) == str(owner_id):
-        return "ok", {"id": None, "login": "admin", "role": "admin", "is_admin": True,
+        role = owner_view(q)
+        return "ok", {"id": None, "login": "admin", "role": role, "is_admin": role == "admin",
                       "owner": True, "expires_at": None}
     acc = q("select * from accounts where telegram_id=%s", (tg_id,), one=True)
     if not acc:
