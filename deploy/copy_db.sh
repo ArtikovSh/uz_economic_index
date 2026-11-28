@@ -28,6 +28,8 @@ sudo -u postgres createdb -O uzei uzei_new
 pg_dump "$SRC" --schema=public --no-owner --no-privileges --no-publications --no-subscriptions \
   | sudo -u uzei psql -X -q -d uzei_new -v ON_ERROR_STOP=0 2> /tmp/uzei_copy_errors.log || true
 ERRORS=$(grep -c 'ERROR' /tmp/uzei_copy_errors.log || true)
+# only the ERROR line, never the DETAIL line after it (that one can quote row values)
+FIRST_ERROR=$(grep -m 1 'ERROR' /tmp/uzei_copy_errors.log | cut -c1-200 || true)
 
 echo "== compare"
 BAD=""
@@ -52,4 +54,4 @@ if [ "$(sudo -u postgres psql -tAc "select 1 from pg_database where datname = 'u
 fi
 sudo -u postgres psql -q -c 'alter database uzei_new rename to uzei'
 systemctl start uzei-app
-echo "::notice::Database copied from Supabase (rows:$SUMMARY; load warnings: $ERRORS)"
+echo "::notice::Database copied from Supabase (rows:$SUMMARY; load warnings: $ERRORS${FIRST_ERROR:+, first: $FIRST_ERROR})"

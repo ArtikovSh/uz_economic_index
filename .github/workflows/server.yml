@@ -89,12 +89,22 @@ jobs:
 
       - name: Check from outside
         run: |
-          CODE=$(curl -s -o health.json -w '%{http_code}' --max-time 30 --retry 6 --retry-delay 10 \
-                 --retry-all-errors "https://$DOMAIN/api/index?health=1" || true)
-          PAGE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://$DOMAIN/" || true)
-          if [ "$CODE" = "200" ] && [ "$PAGE" = "200" ]; then
-            echo "::notice::https://$DOMAIN is up: Mini App page $PAGE, API with database $CODE"
-          else
-            echo "::error::https://$DOMAIN check failed: API $CODE, page $PAGE (HTTPS certificate or app problem)"
-            exit 1
+          # the first HTTPS certificate can take a minute or two after the first install
+          for i in $(seq 1 12); do
+            API=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/api/index?health=1" 2> https.err || true)
+            PAGE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "https://$DOMAIN/" 2>> https.err || true)
+            [ "$API" = 200 ] && [ "$PAGE" = 200 ] && break
+            sleep 15
+          done
+          if [ "$API" = 200 ] && [ "$PAGE" = 200 ]; then
+            echo "::notice::https://$DOMAIN is up: Mini App page $PAGE, API with database $API"
+            exit 0
           fi
+          port() { if timeout 10 bash -c "</dev/tcp/$HOST/$1" 2>/dev/null; then echo open; else echo closed; fi; }
+          HTTP=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://$DOMAIN/" || true)
+          echo "::error::https://$DOMAIN check failed: API $API, page $PAGE; port 80 $(port 80), port 443 $(port 443), plain HTTP answer $HTTP; curl: $(tail -n 1 https.err)"
+          exit 1
+
+      - name: Diagnose
+        if: failure() && env.DOMAIN != ''
+        run: ssh -o BatchMode=yes root@"$HOST" "DOMAIN=$DOMAIN bash -s" < deploy/diagnose.sh || true
