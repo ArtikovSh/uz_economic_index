@@ -25,6 +25,34 @@ show "Checks on the server" '
   echo "Caddy http: $(curl -s -o /dev/null -w "%{http_code}" -m 10 -H "Host: $DOMAIN" http://127.0.0.1/)"
   echo "Caddy https: $(curl -skS -o /dev/null -w "%{http_code}" -m 10 --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/" 2>&1)"'
 show "Certificates" 'find /var/lib/caddy/.local/share/caddy/certificates -name "*.crt" 2>/dev/null | sed "s|.*/certificates/||" || true; echo "(end)"'
+show "Web requests, last 3 hours (method, path, status, count)" '
+  python3 - <<"PY"
+import collections, json, time
+cut, slow, seen = time.time() - 3 * 3600, 0, collections.Counter()
+try:
+    lines = open("/var/log/caddy/uzei.log", encoding="utf-8", errors="replace")
+except OSError:
+    lines = []
+for line in lines:
+    try:
+        d = json.loads(line)
+    except ValueError:
+        continue
+    if d.get("ts", 0) < cut:
+        continue
+    r = d.get("request", {})
+    seen[(r.get("method"), r.get("uri", "").split("?")[0], d.get("status"))] += 1
+    slow += d.get("duration", 0) > 10
+for (method, path, status), n in seen.most_common(12):
+    print(method, path, status, n)
+print("slower than 10 s:", slow)
+PY' 14
+# The app log without request lines; bot tokens and long numbers (user ids) are hidden.
+show "App log, last 3 hours" '
+  j=$(journalctl -u uzei-app --since "-3h" -o cat --no-pager)
+  echo "Telegram updates: $(grep -c "^UPDATE from" <<<"$j"), of them button presses: $(grep -c "^UPDATE from None" <<<"$j")"
+  grep -vE "^UPDATE from|HTTP/1\.[01]\" [0-9]{3} " <<<"$j" \
+    | sed -E "s/bot[0-9]+:[A-Za-z0-9_-]+/bot<token>/g; s/[0-9]{6,}/<n>/g" | tail -n 28' 30
 show "Caddy warnings" '
   journalctl -u caddy --since "-3h" -o cat --no-pager | python3 -c "
 import json, sys

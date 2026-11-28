@@ -23,6 +23,10 @@ on:
         description: "Move the bot here: last copy from Supabase, then Telegram's webhook and the menu button (deploy/cutover.sh)"
         type: boolean
         default: false
+      show_log:
+        description: "Also show the server's state and the app's recent log on the run page"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -116,5 +120,5 @@ jobs:
           exit 1
 
       - name: Diagnose
-        if: failure() && env.DOMAIN != ''
+        if: (failure() || inputs.show_log) && env.DOMAIN != ''
         run: ssh -o BatchMode=yes root@"$HOST" "DOMAIN=$DOMAIN bash -s" < deploy/diagnose.sh || true
