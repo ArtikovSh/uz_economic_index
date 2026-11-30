@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Which database a GitHub Actions job writes to (pipeline, history, check). Run as a step:
+# Which database a GitHub Actions job writes to. Since the pipeline runs on the server
+# (deploy/job.py) only history.yml's on_github fallback uses this. Run as a step:
 #   env SERVER_HOST, SERVER_SSH_KEY, SUPABASE_DB_URL (secrets) -> bash deploy/db_route.sh
 # Before the bot moved to its own server (deploy/cutover.sh) it is Supabase, as before.
 # After the move it is the server's PostgreSQL, through an SSH tunnel that lives until the

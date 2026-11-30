@@ -8,7 +8,9 @@
 # the socket), the app as the systemd service uzei-app (deploy/serve.py on 127.0.0.1:8000),
 # Caddy with HTTPS in front of it, a firewall (22, 80, 443), SSH by key only, fail2ban,
 # automatic security updates and a nightly database dump in /var/backups/uzei.
-# The bot keeps working on Vercel until its webhook is moved here; nothing here talks to Telegram.
+# The pipeline runs here too (deploy/job.py, started by deploy/job_start.sh): its own Python
+# environment, the archive in /var/lib/uzei/work and the daily collection timer (on only when
+# DAILY=on, the repository variable DAILY_COLLECTION).
 set -euo pipefail
 
 DOMAIN=${DOMAIN:?DOMAIN is required}
@@ -124,6 +126,24 @@ if [ "$(cat "$BASE/venv/.req" 2>/dev/null)" != "$REQ_HASH" ]; then
   "$BASE/venv/bin/pip" install -q -r "$SRC/app/requirements.txt"
   echo "$REQ_HASH" > "$BASE/venv/.req"
 fi
+# The pipeline (deploy/job.py) has its own environment, one folder per requirements.txt, so a
+# job that is running keeps the one it started with (deploy/job_start.sh pins the real path).
+[ -f "$SRC/requirements.txt" ] || { echo "::error::the release has no requirements.txt (pipeline)"; exit 1; }
+PIPE_HASH=$(sha256sum "$SRC/requirements.txt" | cut -c1-12)
+PIPE_ENV=$BASE/pyenv-$PIPE_HASH
+if [ ! -f "$PIPE_ENV/.ready" ]; then
+  step "pipeline python"
+  rm -rf "$PIPE_ENV"
+  python3 -m venv "$PIPE_ENV"
+  "$PIPE_ENV/bin/pip" install -q --upgrade pip
+  "$PIPE_ENV/bin/pip" install -q -r "$SRC/requirements.txt"
+  touch "$PIPE_ENV/.ready"
+fi
+"$PIPE_ENV/bin/python" -c "import telethon, pandas, openpyxl, gspread, psycopg" \
+  || { echo "::error::the pipeline's Python packages do not import"; exit 1; }
+ln -sfn "$PIPE_ENV" "$BASE/pipeline-venv.new" && mv -T "$BASE/pipeline-venv.new" "$BASE/pipeline-venv"
+touch "$PIPE_ENV"                                                   # newest = the one in use
+ls -1dt "$BASE"/pyenv-*/ | tail -n +3 | xargs -r rm -rf          # this one and the one before
 ln -sfn "$SRC" "$BASE/current.new" && mv -T "$BASE/current.new" "$BASE/current"
 # keep the five newest releases
 ls -1dt "$BASE"/releases/*/ | tail -n +6 | xargs -r rm -rf
@@ -135,12 +155,33 @@ install -m 644 "$SRC/deploy/uzei-backup.service" /etc/systemd/system/uzei-backup
 install -m 644 "$SRC/deploy/uzei-backup.timer" /etc/systemd/system/uzei-backup.timer
 install -m 644 "$SRC/deploy/uzei-digest.service" /etc/systemd/system/uzei-digest.service
 install -m 644 "$SRC/deploy/uzei-digest.timer" /etc/systemd/system/uzei-digest.timer
+install -m 644 "$SRC/deploy/uzei-daily.service" /etc/systemd/system/uzei-daily.service
+install -m 644 "$SRC/deploy/uzei-daily.timer" /etc/systemd/system/uzei-daily.timer
 install -d -o uzei -g uzei -m 750 /var/backups/uzei
+# the pipeline's working folder: data/ (the archive, seeded once by the workflow) and output/
+install -d -o root -g root -m 755 /var/lib/uzei
+install -d -o uzei -g uzei -m 750 /var/lib/uzei/work
+[ -e /var/lib/uzei/work/job.lock ] || install -o uzei -g uzei -m 640 /dev/null /var/lib/uzei/work/job.lock
+if [ -d /etc/uzei/pipeline ]; then      # written by the workflow before this script runs
+  chown -R root:uzei /etc/uzei/pipeline
+  chmod 750 /etc/uzei/pipeline
+  find /etc/uzei/pipeline -type f -exec chmod 640 {} +
+else
+  echo "::warning::/etc/uzei/pipeline is missing: pipeline jobs cannot run until the workflow sends the secrets"
+fi
 systemctl daemon-reload
 # the summaries timer runs from the start: the app sends only while the webhook points here
 systemctl enable uzei-app uzei-backup.timer uzei-digest.timer >/dev/null 2>&1
 systemctl restart uzei-app
 systemctl start uzei-backup.timer uzei-digest.timer
+# the daily collection follows the repository variable DAILY_COLLECTION (passed in as DAILY)
+if [ "${DAILY:-}" = on ]; then
+  systemctl enable --now uzei-daily.timer >/dev/null 2>&1
+  note "Daily collection is on (00:05 and 02:05 Tashkent)"
+else
+  systemctl disable --now uzei-daily.timer >/dev/null 2>&1 || true
+  note "Daily collection is off (repository variable DAILY_COLLECTION is not 'on')"
+fi
 
 # Caddy runs as the user "caddy" and must be able to write its access log. The check runs as
 # that user too: run as root it would create the log file owned by root, and Caddy would then

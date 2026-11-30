@@ -8,6 +8,7 @@ on:
       - 'requirements-dev.txt'
       - '*.py'
       - 'requirements.txt'
+      - 'deploy/**'
       - '.github/workflows/tests.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'requirements-dev.txt'
       - '*.py'
       - 'requirements.txt'
+      - 'deploy/**'
       - '.github/workflows/tests.yml'
   workflow_dispatch: {}
 

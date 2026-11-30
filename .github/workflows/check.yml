@@ -1,45 +1,29 @@
 name: check
 
-# Manual pre-flight check, collects no posts: Telegram session + channel handles,
-# OpenAI key + control-set score, Google Sheets sync, and the bot alert (the summary is sent to
-# BOT_ADMIN_ID). Shares the daily run's concurrency group so the Telegram session
-# is never used from two places at once.
+# Manual pre-flight check, collects no posts: Telegram session + channel handles, OpenAI key +
+# control-set score, Google Sheets sync, and the bot alert (check.py; the summary is sent to
+# BOT_ADMIN_ID). It runs on the own server, where the pipeline runs, and waits for no other job:
+# while one is running the server says it is busy.
 
 on:
   workflow_dispatch: {}
 
-concurrency:
-  group: uz-economic-index
-  cancel-in-progress: false
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/server-ssh
         with:
-          python-version: '3.12'
-          cache: 'pip'
-      - run: pip install -r requirements.txt
-      # Supabase until the bot moves to the own server, then the server's database (deploy/db_route.sh)
-      - name: Choose the database
-        id: db
-        env:
-          SERVER_HOST: ${{ secrets.SERVER_HOST }}
-          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: bash deploy/db_route.sh
-      - name: Check Telegram, OpenAI, Google Sheets, bot alert
-        env:
-          TG_API_ID: ${{ secrets.TG_API_ID }}
-          TG_API_HASH: ${{ secrets.TG_API_HASH }}
-          TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
-          GSHEET_ID: ${{ secrets.GSHEET_ID }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          BOT_ADMIN_ID: ${{ secrets.BOT_ADMIN_ID }}
-        run: python check.py
+          host: ${{ secrets.SERVER_HOST }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+      - name: Start on the server
+        run: |
+          if ! ssh root@"$HOST" 'test -f /opt/uzei/current/deploy/job_start.sh'; then
+            echo "::error::The server cannot run the pipeline yet: run the server workflow first."; exit 1
+          fi
+          ssh root@"$HOST" "bash /opt/uzei/current/deploy/job_start.sh check"

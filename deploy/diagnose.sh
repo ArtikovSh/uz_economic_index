@@ -16,7 +16,7 @@ show() {  # title, shell command, lines to keep
   echo "::notice title=$1::${out:-(nothing)}"
 }
 
-show "Services" 'for s in caddy uzei-app postgresql fail2ban; do echo "$s: $(systemctl is-active $s)"; done'
+show "Services" 'for s in caddy uzei-app postgresql fail2ban uzei-daily.timer; do echo "$s: $(systemctl is-active $s)"; done'
 show "Listening ports" "ss -ltnH | awk '{print \$4}' | sort -u"
 show "Firewall" "ufw status | head -n 12"
 show "Name lookup" 'getent ahostsv4 "$DOMAIN" | head -n 1 || echo "$DOMAIN does not resolve"'
@@ -53,6 +53,18 @@ show "App log, last 3 hours" '
   echo "Telegram updates: $(grep -c "^UPDATE from" <<<"$j"), of them button presses: $(grep -c "^UPDATE from None" <<<"$j")"
   grep -vE "^UPDATE from|HTTP/1\.[01]\" [0-9]{3} " <<<"$j" \
     | sed -E "s/bot[0-9]+:[A-Za-z0-9_-]+/bot<token>/g; s/[0-9]{6,}/<n>/g" | tail -n 28' 30
+# The pipeline (deploy/job.py): the last job's state, the daily timer, and the log of the newest job.
+show "Pipeline jobs" '
+  echo "last job: $(cat /var/lib/uzei/work/job_status.json 2>/dev/null || echo none)"
+  echo "daily collection timer: $(systemctl is-enabled uzei-daily.timer 2>/dev/null || echo not installed), next: $(systemctl show uzei-daily.timer -p NextElapseUSecRealtime --value 2>/dev/null)"
+  echo "archive: $(ls /var/lib/uzei/work/data/messages 2>/dev/null | wc -l) month files, $(($(wc -l < /var/lib/uzei/work/data/pending.csv 2>/dev/null || echo 1) - 1)) posts waiting"
+  systemctl list-units "uzei-job-*" --no-legend --no-pager 2>/dev/null | head -n 5' 10
+show "Newest job log" '
+  u=$(cat /var/lib/uzei/work/last_unit 2>/dev/null)
+  [ -z "$u" ] && { echo "no job has run yet"; exit 0; }
+  echo "$u"
+  journalctl -u "$u" -o cat --no-pager -n 400 | grep -vE "^\s*$" \
+    | sed -E "s/bot[0-9]+:[A-Za-z0-9_-]+/bot<token>/g; s/sk-[A-Za-z0-9_-]+/sk-<key>/g; s/[0-9]{9,}/<n>/g" | tail -n 30' 31
 show "Caddy warnings" '
   journalctl -u caddy --since "-3h" -o cat --no-pager | python3 -c "
 import json, sys

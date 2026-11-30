@@ -1,9 +1,13 @@
 name: history
 
-# Build the archive month by month (history.py): collect every active channel for the given
-# months, label the posts, recompute the indices, then update the database, Google Sheets and the
-# repository. The owner gets a short report from the bot when the run ends.
+# Build the archive month by month: collect every active channel for the given months, label the
+# posts, recompute the indices, then update the database and Google Sheets. It runs on the own
+# server (deploy/job.py history): this run only starts it and ends within a minute; the bot says
+# when it starts and sends the report when it ends. The archive lives on the server; the
+# repository gets a copy from data-mirror.yml (every 3 hours, or by hand).
 # "fresh" starts the archive anew: everything collected before is removed.
+# "on_github" is the old way, kept as a fallback for a while: GitHub's machine takes the archive
+# from the server, does the work itself (at most 5.5 hours) and gives the archive back.
 
 on:
   workflow_dispatch:
@@ -15,6 +19,10 @@ on:
         description: "Arxivni boshidan boshlash (oldingi barcha ma'lumot o'chiriladi)"
         type: boolean
         default: false
+      on_github:
+        description: "Serverda emas, GitHub'da bajarish (zaxira yo'li)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -24,7 +32,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  history:
+  server:
+    if: ${{ !inputs.on_github }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/server-ssh
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+      - name: Start on the server
+        env:
+          MONTHS: ${{ inputs.months }}
+          FRESH: ${{ inputs.fresh && '--fresh' || '' }}
+        run: |
+          MONTHS=$(echo "$MONTHS" | tr -d '[:space:]')
+          if ! [[ "$MONTHS" =~ ^[0-9]{4}-[0-9]{2}(\.\.[0-9]{4}-[0-9]{2})?$ ]]; then
+            echo "::error::Months must look like 2026-08 or 2026-08..2026-09."; exit 1
+          fi
+          if ! ssh root@"$HOST" 'test -f /opt/uzei/current/deploy/job_start.sh'; then
+            echo "::error::The server cannot run the pipeline yet: run the server workflow first."; exit 1
+          fi
+          ssh root@"$HOST" "bash /opt/uzei/current/deploy/job_start.sh history $MONTHS $FRESH"
+
+  github:
+    if: ${{ inputs.on_github }}
     runs-on: ubuntu-latest
     timeout-minutes: 330
     steps:
@@ -36,6 +69,22 @@ jobs:
           cache: 'pip'
 
       - run: pip install -r requirements.txt
+
+      - uses: ./.github/actions/server-ssh
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+
+      # The server's archive is the newest; while this run holds it, server jobs do not start.
+      - name: Take the archive from the server
+        id: take
+        run: |
+          ssh root@"$HOST" 'set -e; cd /var/lib/uzei/work
+            if ! flock -n job.lock true; then echo "::error::A job is running on the server; try again when it has finished." >&2; exit 3; fi
+            install -o uzei -g uzei -m 640 /dev/null .github-busy
+            tar -cz data' > archive.tgz
+          rm -rf data && tar -xzf archive.tgz && rm archive.tgz
+          echo "::notice::Took the archive from the server: $(ls data/messages | wc -l) month files."
 
       # Supabase until the bot moves to the own server, then the server's database (deploy/db_route.sh)
       - name: Choose the database
@@ -84,8 +133,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
+      - name: Give the archive back to the server
+        if: always() && steps.take.outcome == 'success'
+        run: |
+          tar -cz data | ssh root@"$HOST" 'set -e; cd /var/lib/uzei/work
+            rm -rf data.new && mkdir data.new && tar -xz --no-same-owner -C data.new --strip-components=1
+            chown -R uzei:uzei data.new && rm -rf data.old && mv data data.old && mv data.new data
+            rm -f .github-busy'
+          echo "::notice::The archive is back on the server."
+
       - name: Commit the archive
-        if: always()
+        if: always() && steps.take.outcome == 'success'
         run: |
           git config user.name "ArtikovSh"
           git config user.email "ortikovshokhrukh@gmail.com"
@@ -108,6 +166,8 @@ jobs:
           if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then echo "No bot secrets - report skipped."; exit 0; fi
           BODY=$(head -c 3000 history_report.txt 2>/dev/null || echo "Hisobot yozilmadi - logni ko'ring.")
           EXTRA=""
+          [ "${{ steps.take.outcome }}" != "success" ] && EXTRA="$EXTRA
+          Arxivni serverdan olib bo'lmadi (serverda boshqa ish bajarilayotgan bo'lishi mumkin) - hech narsa yig'ilmadi."
           [ "${{ steps.history.outcome }}" = "failure" ] && EXTRA="$EXTRA
           Yig'ish to'xtadi (logni ko'ring); ma'lumot o'zgarmadi yoki yarim yo'lda saqlandi - qayta ishga tushiring."
           [ "${{ steps.sync.outcome }}" = "failure" ] && EXTRA="$EXTRA
@@ -116,6 +176,6 @@ jobs:
           Google Sheets'ga yozilmadi."
           curl -s -o /dev/null -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             -d chat_id="$CHAT_ID" \
-            --data-urlencode text="Arxiv: ${{ inputs.months }}
+            --data-urlencode text="Arxiv (GitHub): ${{ inputs.months }}
           ${BODY}${EXTRA}
           ${RUN_URL}"

@@ -84,7 +84,8 @@ Model bo'sh qoldirilsa, avtomatik tanlanadi va keyin o'sha model saqlanib qoladi
 post yuboriladi (`LLM_BATCH_SIZE`).
 
 **Workflow'lar:**
-- `uz-economic-index` — kunlik (00:05 va 02:05 Toshkent) + qo'lda. Barcha davrlar
+- `uz-economic-index` — kunlik (00:05 va 02:05 Toshkent, serverdagi taymer) + qo'lda. Hamma ish o'z serverda bajariladi
+  (`deploy/job.py`, docs/DEPLOYMENT.md). Barcha davrlar
   (kun, hafta, oy, chorak, yil) shu run'da yopiladi. Qo'lda ishga tushirishda `rebuild`
   belgilansa, yig'ish o'rniga eski versiya bilan belgilangan postlar joriy qoidalar bilan qayta
   belgilanadi va baza hamda Sheets qaytadan yoziladi (`rebuild.py`; metodika o'zgarganda).
@@ -94,9 +95,10 @@ post yuboriladi (`LLM_BATCH_SIZE`).
   baza va Sheets yangilanadi, bot qisqa hisobot yuboradi. `fresh` — arxivni boshidan boshlash.
   Oylarni istalgan tartibda (keyinroq oldingi yillarni ham) qo'shish mumkin; allaqachon bor kunlar
   qayta yig'ilmaydi. Belgilash bir run'da tugamasa, xuddi shu oy bilan yana ishga tushiring.
+- `data-mirror` — har 3 soatda serverdagi arxivni repoga (`data/`) ko'chiradi va Excel'ni saqlaydi.
 
 **Kunlik yig'im** faqat repo o'zgaruvchisi `DAILY_COLLECTION` = `on` bo'lganda ishlaydi
-(Settings → Secrets and variables → Actions → Variables). Arxiv qurilayotganda u o'chiq turadi;
+(Settings → Secrets and variables → Actions → Variables; o'zgartirgach `server` workflow'ini bir marta yurgizing). Arxiv qurilayotganda u o'chiq turadi;
 yoqishdan oldin joriy oyni `history` bilan oxirgi kunlarigacha yig'ib oling.
 - `check` — post yig'masdan hamma narsani tekshiradi (Telegram, ishlatilayotgan LLM, Sheets) va
   natijani botga yuboradi. LLM nazorat to'plamidagi 27 ta postni belgilaydi; bot nechtasi

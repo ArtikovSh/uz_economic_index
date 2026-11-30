@@ -4,8 +4,10 @@ name: server
 # PostgreSQL, the bot and Mini App API, HTTPS (Caddy), firewall, nightly dumps and the morning
 # summaries timer — see deploy/setup.sh. With "copy_data" it also copies the database from
 # Supabase (deploy/copy_db.sh). With "cutover" it makes the last copy and moves the bot here
-# (deploy/cutover.sh): Telegram's webhook and the menu button; from then on the pipeline writes
-# to the server's database (deploy/db_route.sh). Without "cutover" it never touches Telegram.
+# (deploy/cutover.sh): Telegram's webhook and the menu button. Without "cutover" it never touches Telegram.
+# It also installs the pipeline (deploy/job.py, run by history / uz-economic-index / check),
+# sends its secrets, puts the archive on the server the first time, and turns the daily
+# collection timer on or off after the variable DAILY_COLLECTION.
 #
 # Secrets: SERVER_HOST (the server's IP), SERVER_SSH_KEY (private key whose public half is
 # deploy/authorized_keys, put on the server once through the provider's console).
@@ -68,7 +70,8 @@ jobs:
         run: |
           REL="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=10 HEAD)"
           echo "REL=$REL" >> "$GITHUB_ENV"
-          git archive --format=tar.gz HEAD app deploy \
+          # the app, the deploy scripts and the pipeline (the top-level .py files + requirements.txt)
+          git archive --format=tar.gz HEAD app deploy requirements.txt $(git ls-files -- '*.py' | grep -v /) \
             | ssh root@"$HOST" "set -e; d=/opt/uzei/releases/$REL; mkdir -p \$d; tar -xz -C \$d"
 
       - name: Send the app's secrets
@@ -79,14 +82,49 @@ jobs:
           printf 'TELEGRAM_BOT_TOKEN=%s\nBOT_ADMIN_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$BOT_ADMIN_ID" \
             | ssh root@"$HOST" 'umask 077; mkdir -p /etc/uzei; cat > /etc/uzei/secrets.env'
 
+      # The pipeline's secrets (deploy/job.py reads one file per name); GitHub stays their source.
+      - name: Send the pipeline's secrets
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
+        run: |
+          d=$(mktemp -d)
+          (
+            umask 077
+            for n in TG_API_ID TG_API_HASH TG_SESSION_STRING OPENAI_API_KEY OPENAI_MODEL GOOGLE_SERVICE_ACCOUNT_JSON GSHEET_ID; do
+              printf '%s' "${!n}" > "$d/$n"
+            done
+          )
+          tar -C "$d" -cz . | ssh root@"$HOST" 'set -e; umask 077; rm -rf /etc/uzei/pipeline.new
+            mkdir -p /etc/uzei/pipeline.new; tar -xz --no-same-owner -C /etc/uzei/pipeline.new
+            rm -rf /etc/uzei/pipeline; mv /etc/uzei/pipeline.new /etc/uzei/pipeline'
+          rm -rf "$d"
+
       - name: Install or update
         env:
           SERVER_DOMAIN: ${{ vars.SERVER_DOMAIN }}
+          DAILY: ${{ vars.DAILY_COLLECTION == 'on' && 'on' || 'off' }}
         run: |
           DOMAIN="$SERVER_DOMAIN"
           [ -n "$DOMAIN" ] || DOMAIN="$(echo "$HOST" | tr . -).sslip.io"
           echo "DOMAIN=$DOMAIN" >> "$GITHUB_ENV"
-          ssh root@"$HOST" "DOMAIN=$DOMAIN REL=$REL bash /opt/uzei/releases/$REL/deploy/setup.sh"
+          ssh root@"$HOST" "DOMAIN=$DOMAIN REL=$REL DAILY=$DAILY bash /opt/uzei/releases/$REL/deploy/setup.sh"
+
+      # The archive (data/) lives on the server from now on; the repository only gets copies
+      # (data-mirror.yml). It is sent once, when the server has none, and never written over.
+      - name: Put the archive on the server
+        run: |
+          if ssh root@"$HOST" 'test -s /var/lib/uzei/work/data/indices.csv'; then
+            echo "::notice::The server keeps its own archive (the newest copy); nothing was sent."
+          else
+            tar -cz data | ssh root@"$HOST" 'set -e; cd /var/lib/uzei/work; tar -xz --no-same-owner; chown -R uzei:uzei data'
+            echo "::notice::The archive was put on the server: $(ls data/messages | wc -l) month files from the repository."
+          fi
 
       # After the move (deploy/cutover.sh) copy_db.sh copies nothing: the server's data is newer.
       - name: Copy the database from Supabase

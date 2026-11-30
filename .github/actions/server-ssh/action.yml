@@ -1,0 +1,36 @@
+name: Connect to the own server
+description: >
+  SSH to the own server as root with the key from the secrets (deploy/authorized_keys holds its
+  public half); later steps simply run `ssh root@"$HOST" ...`.
+
+inputs:
+  host:
+    description: The server's address (secret SERVER_HOST)
+    required: true
+  key:
+    description: The private key (secret SERVER_SSH_KEY)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        HOST: ${{ inputs.host }}
+        SSH_KEY: ${{ inputs.key }}
+      run: |
+        if [ -z "$HOST" ] || [ -z "$SSH_KEY" ]; then
+          echo "::error::Secrets SERVER_HOST and SERVER_SSH_KEY are not set."; exit 1
+        fi
+        echo "HOST=$HOST" >> "$GITHUB_ENV"
+        install -m 700 -d ~/.ssh
+        printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/id_ed25519
+        chmod 600 ~/.ssh/id_ed25519
+        ssh-keyscan -T 30 -t ed25519 "$HOST" > ~/.ssh/known_hosts 2>/dev/null || true
+        if [ ! -s ~/.ssh/known_hosts ]; then
+          echo "::error::The server $HOST does not answer on port 22."; exit 1
+        fi
+        printf 'Host %s\n  BatchMode yes\n  ConnectTimeout 30\n  ServerAliveInterval 30\n' "$HOST" > ~/.ssh/config
+        if ! ssh root@"$HOST" true; then
+          echo "::error::The server refused the key."; exit 1
+        fi

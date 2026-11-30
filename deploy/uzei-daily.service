@@ -1,0 +1,10 @@
+# The daily collection (what the uz-economic-index workflow's schedule did on GitHub). It only
+# starts deploy/job.py daily; a job already running (the archive) makes it skip quietly.
+# On or off with the repository variable DAILY_COLLECTION, applied by the server workflow.
+[Unit]
+Description=Sentiment Monitor: start the daily collection
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/uzei/current/deploy/job_start.sh daily --scheduled

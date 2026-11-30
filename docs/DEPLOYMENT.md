@@ -218,11 +218,31 @@ Yangilash: o'sha workflow'ni qayta ishga tushirish (`copy_data` siz — server b
    `WEBHOOK_SECRET` bilan, oldingi xabar turlari saqlanadi) va menyu tugmasini serverdagi
    Mini App'ga ulaydi. Oldingi webhook manzili `/etc/uzei/previous_webhook` da saqlanadi.
 3. Shu paytdan boshlab:
-   - quvur, `history` va `check` workflow'lari server bazasiga SSH tunnel orqali yozadi
-     (`deploy/db_route.sh`; baza internetga ochilmaydi). Supabase eski nusxa bo'lib qoladi;
+   - yig'ish server bazasiga yozadi (avval GitHub'dan SSH tunnel orqali — `deploy/db_route.sh`,
+     endi serverning o'zidan, pastga qarang). Supabase eski nusxa bo'lib qoladi;
    - `copy_db.sh` boshqa hech narsa ko'chirmaydi, chunki server ma'lumoti yangiroq;
    - ertalabki xulosa serverdan 09:00, 10:00, 13:00 da (Toshkent) yuboriladi
      (`deploy/uzei-digest.timer`). Vercel cron'i ham ishlayveradi, lekin xulosa faqat webhook
      ko'rsatgan joydan ketadi (`webhook_here`), shuning uchun hech kim uni ikki marta olmaydi.
 
 `health` workflow'i webhook manzilini Telegram'dan oladi, shuning uchun o'zi serverni tekshira boshlaydi.
+
+### Yig'ish serverda (`deploy/job.py`)
+
+Yig'ishning o'zi ham serverda bajariladi: vaqt chegarasi yo'q, belgilash har 125 postda diskka
+yoziladi, to'xtab qolgan ish qayta ishga tushirilganda davom etadi.
+
+- Arxiv `/var/lib/uzei/work/data` da turadi. `server` workflow'i uni faqat serverda arxiv
+  bo'lmaganda bir marta repodan yuboradi, keyin hech qachon ustidan yozmaydi.
+- `history`, `uz-economic-index` (qo'lda, `rebuild` / o'tkazib yuborilgan kunlar) va `check`
+  workflow'lari faqat serverga buyruq beradi (`deploy/job_start.sh`) va bir daqiqada tugaydi.
+  Bot boshlanish va yakun haqida xabar beradi. Bir vaqtda bitta ish: band bo'lsa server shuni aytadi.
+- Kundalik yig'ish — serverdagi taymer (`deploy/uzei-daily.timer`, 00:05 va 02:05 Toshkent).
+  `DAILY_COLLECTION` = `on` bo'lsa yoqiladi; o'zgaruvchini o'zgartirgach `server` workflow'ini bir marta yurgizing.
+- Kalitlar (Telegram sessiyasi, OpenAI, Google) GitHub secrets'dan `server` workflow'i orqali
+  `/etc/uzei/pipeline` ga yuboriladi; ularni GitHub'da o'zgartiring.
+- Repo nusxa oladi: `data-mirror` har 3 soatda (yoki qo'lda) arxivni `data/` ga yozadi va Excel'ni
+  saqlaydi. Ish bajarilayotganda nusxa olmaydi; serverdagi arxiv repodagidan kichik bo'lsa rad etadi.
+- Jarayonni ko'rish: `server` workflow'i `show_log` bilan — oxirgi ish holati va logi.
+- Zaxira yo'li: `history` da `on_github` belgisi — GitHub arxivni serverdan oladi, o'zi yig'adi
+  va qaytaradi (eski usul, 5,5 soat chegarasi bilan).
