@@ -69,7 +69,7 @@ export function renderDashboard(root, nav, state) {
     const until = me.expires_at ? t('admin.until', { d: fmtDate(me.expires_at) }) : t('admin.noExpiry');
     ctx.sheet(me.login || t('dash.account'), `
       <p class="note">${esc(t('roles.' + me.role))} · ${esc(until)}</p>
-      ${me.owner ? viewPicker(me.role) : ''}
+      ${me.can_view ? viewPicker(me.role) : ''}
       <div class="menu">
         ${me.is_admin ? `<button data-users><span class="ic">${icon('users', 18)}</span><span>${esc(t('dash.users'))}</span></button>` : ''}
         ${me.owner ? '' : `<button class="danger" data-logout><span class="ic">${icon('logout', 18)}</span><span>${esc(t('dash.logout'))}</span></button>`}

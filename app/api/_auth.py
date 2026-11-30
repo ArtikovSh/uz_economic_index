@@ -12,6 +12,8 @@ admin can use them.
   password of the requester's own login (bound, last bound or reserved to them).
 * Failed sign-ins are rate-limited per Telegram account and per login.
 * BOT_ADMIN_ID is always an admin (the owner) and needs no login.
+* The owner and every admin may look through another role ("view"): the app and the bot show
+  what that role sees, and they can switch back from any view. Only the view changes.
 
 All functions take `q(sql, params=(), one=False)`, the app's query helper.
 """
@@ -80,6 +82,8 @@ create table if not exists auth_failures (
     last_at        timestamptz not null default now(),
     locked_until   timestamptz
 );
+-- an admin's chosen view (another role's eyes, to check what it sees); null = their own role
+alter table accounts add column if not exists view_role text;
 alter table accounts        enable row level security;
 alter table access_requests enable row level security;
 alter table auth_failures   enable row level security;
@@ -210,11 +214,12 @@ def set_owner_view(q, role):
 
 def principal(q, tg_id, owner_id):
     """(state, account) for a verified Telegram user; state: ok | login | blocked | expired.
-    The owner (BOT_ADMIN_ID) gets the role of their chosen view, with "owner" kept."""
+    "role" is the role the app and the bot act on: for the owner and for admins, their chosen view.
+    "real_role" is the account's own role, "can_view" whether they may switch views."""
     if owner_id and str(tg_id) == str(owner_id):
         role = owner_view(q)
         return "ok", {"id": None, "login": "admin", "role": role, "is_admin": role == "admin",
-                      "owner": True, "expires_at": None}
+                      "owner": True, "real_role": "admin", "can_view": True, "expires_at": None}
     acc = q("select * from accounts where telegram_id=%s", (tg_id,), one=True)
     if not acc:
         return "login", None
@@ -225,9 +230,27 @@ def principal(q, tg_id, owner_id):
     q("""update accounts set last_seen_at=now()
          where id=%s and (last_seen_at is null or last_seen_at < now() - interval '5 minutes')""",
       (acc["id"],))
+    real = acc["role"]
+    view = acc.get("view_role")
+    acc["role"] = view if real == "admin" and view in ROLES else real
+    acc["real_role"], acc["can_view"] = real, real == "admin"
     acc["is_admin"] = acc["role"] == "admin"
     acc["owner"] = False
     return "ok", acc
+
+
+def set_view(q, acc, role):
+    """Look through `role` (the owner or an admin): only the view changes, never the account's
+    role or rights, and the way back is open from any view. Others: forbidden."""
+    if not acc or not acc.get("can_view"):
+        return {"ok": False, "error": "forbidden"}
+    if acc.get("owner"):
+        return set_owner_view(q, role)
+    if role not in ROLES:
+        return {"ok": False, "error": "bad_input"}
+    row = q("update accounts set view_role=%s where id=%s and role='admin' returning id",
+            (None if role == "admin" else role, acc["id"]), one=True)
+    return {"ok": True, "role": role} if row else {"ok": False, "error": "forbidden"}
 
 
 def _fail(q, tg_id, acc):
@@ -437,7 +460,8 @@ def set_role(q, account_id, role, admin_tg):
         return {"ok": False, "error": "not_found"}
     if acc["telegram_id"] is not None and str(acc["telegram_id"]) == str(admin_tg):
         return {"ok": False, "error": "self_role"}
-    row = q("update accounts set role=%s where id=%s returning id, login, role", (role, account_id), one=True)
+    row = q("update accounts set role=%s, view_role=null where id=%s returning id, login, role",   # a new role, own eyes
+            (role, account_id), one=True)
     return {"ok": True, "account": row}
 
 

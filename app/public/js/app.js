@@ -37,8 +37,8 @@ async function boot() {
   if (r.auth !== 'ok') return nav.go('denied');
   const want = deepLink;
   deepLink = null;                                   // only the first screen after sign-in
-  if ((want === 'admin' || want === 'requests') && r.me && r.me.owner && !r.me.is_admin) {
-    // the owner looking through another role opened a request from the bot: back to the admin view
+  if ((want === 'admin' || want === 'requests') && r.me && r.me.can_view && !r.me.is_admin) {
+    // the owner or an admin looking through another role opened a request from the bot: back to the admin view
     deepLink = want;
     try { const v = await api('view', { role: 'admin' }); if (v.ok) return boot(); } catch (e) { /* stays */ }
     deepLink = null;

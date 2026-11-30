@@ -27,7 +27,7 @@ def test_mini_app_view_keeps_the_owner_and_their_rights(server):
     assert index.q("select count(*) n from accounts", one=True)["n"] == 0  # no account was made or changed
 
 
-def test_only_the_owner_switches_views(server):
+def test_an_analyst_cannot_switch_views(server):
     acc = admin_create(server)
     call(server, U(150), "login", {"login": acc["account"]["login"], "password": acc["password"]})
     assert call(server, U(150), "view", {"role": "admin"})[0] == 403

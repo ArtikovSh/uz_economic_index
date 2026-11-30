@@ -690,8 +690,8 @@ export function openSheet(root, title, html, mount) {
   return close;
 }
 
-// ------------------------------------------------------------ owner's view ----
-// The bot owner can look at the app through any role (to check what each role sees);
+// ------------------------------------------------------------ the view -------
+// The bot owner and admins can look at the app through any role (to check what each role sees);
 // their rights stay, and the picker is there in every view (dashboard account, leader settings).
 export const VIEW_ROLES = ['admin', 'analyst', 'economist', 'leader'];
 

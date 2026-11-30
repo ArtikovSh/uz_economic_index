@@ -16,7 +16,7 @@ export function settings(ctx) {
     <section class="leader-card"><button class="leader-digest" role="switch" aria-checked="${ctx.prefs.digest}" data-digest><span class="leader-avatar">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
       <span><b>${text('leader.digest')}</b><small>${text(ctx.prefs.digest ? 'leader.digestNote' : 'leader.off')}</small></span><i class="leader-switch"><i></i></i></button></section>
-    ${me.owner ? `<section class="leader-card"><h2>${text('dash.view')}</h2><div class="leader-seg grid2" role="group">${VIEW_ROLES.map((r) =>
+    ${me.can_view ? `<section class="leader-card"><h2>${text('dash.view')}</h2><div class="leader-seg grid2" role="group">${VIEW_ROLES.map((r) =>
       `<button data-view="${r}" aria-pressed="${r === me.role}">${text('roles.' + r)}</button>`).join('')}</div></section>` : ''}
     <section class="leader-card"><div class="leader-account"><span class="leader-avatar">${icon('user')}</span><div><b>${esc(me.login)}</b><small>${text('roles.leader')} · ${esc(until)}</small></div></div>
       ${me.owner ? '' : `<button class="leader-logout" data-logout>${icon('logout')}${text('dash.logout')}</button>`}</section></div>`;

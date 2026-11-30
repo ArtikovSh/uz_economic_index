@@ -151,7 +151,8 @@ def who(tg_user):
 
 def me_json(acc):
     return {"login": acc["login"], "role": acc["role"], "is_admin": bool(acc.get("is_admin")),
-            "owner": bool(acc.get("owner")), "expires_at": acc.get("expires_at")}
+            "owner": bool(acc.get("owner")), "can_view": bool(acc.get("can_view")),
+            "real_role": acc.get("real_role") or acc["role"], "expires_at": acc.get("expires_at")}
 
 
 # ------------------------------------------------------------------- telegram --
@@ -274,13 +275,14 @@ def lang_kb(src):
                                 for c in bot.LANGS]}         # one a row: three in a row outgrow /lang
 
 
-def me_kb(lang, em, digest, owner, view="admin"):
+def me_kb(lang, em, digest, acc):
+    """/me: summaries on/off, language; the view for the owner and admins; sign-out for accounts."""
     tr = lambda k: bot.tr(lang, k)
     rows = [[bot.button(tr("digest_turn_off" if digest else "digest_turn_on"), em, "bell", callback_data="me:digest")],
             [bot.button(tr("lang_btn"), em, "globe", callback_data="me:lang")]]
-    if owner:
-        rows.append([bot.button(bot.tr(lang, "view_btn", x=tr("roles")[view]), em, "user", callback_data="me:view")])
-    else:
+    if acc.get("can_view"):
+        rows.append([bot.button(bot.tr(lang, "view_btn", x=tr("roles")[acc["role"]]), em, "user", callback_data="me:view")])
+    if not acc.get("owner"):
         rows.append([bot.button(tr("logout_btn"), callback_data="me:logout")])
     return {"inline_keyboard": rows}
 
@@ -290,18 +292,18 @@ def view_text(lang):
 
 
 def view_kb(lang, current):
-    """The owner's choice of view, two roles a row; the current one is marked."""
+    """The choice of view (the owner, admins), two roles a row; the current one is marked."""
     names = bot.tr(lang, "roles")
     buttons = [bot.button(("✓ " if r == current else "") + names[r], callback_data=f"view:{r}") for r in ("admin", "analyst", "economist", "leader")]
     return {"inline_keyboard": [buttons[i:i + 2] for i in range(0, len(buttons), 2)]}
 
 
-def switch_view(chat_id, frm, role, lang, em, mid=None):
-    """The owner picked a view (in the bot or the Mini App): save it, set the chat's menus to match,
+def switch_view(chat_id, frm, acc, role, lang, em, mid=None):
+    """The owner or an admin picked a view in the bot: save it, set the chat's menus to match,
     and show that role's home. False when the role is unknown."""
-    if not auth.set_owner_view(q, role)["ok"]:
+    if not auth.set_view(q, acc, role)["ok"]:
         return False
-    owner_menus(chat_id, role, lang)
+    view_menus(chat_id, acc, role, lang)
     if mid:
         edit(chat_id, mid, escape(bot.tr(lang, "view_done", x=bot.tr(lang, "roles")[role])))
     state, acc = who(frm)
@@ -385,7 +387,7 @@ LEADER_COMMANDS = ("today", "week", "app", "lang")
 def set_chat_menu(chat_id, lang=None, extra=()):
     """With `lang` (a leader): the Web App menu button and the leader's short command list in this
     chat; without: Telegram's defaults again. Failures are ignored: the reply matters more.
-    `extra`: commands added to a leader's list (the owner's /me, the way back from that view)."""
+    `extra`: commands added to a leader's list (/me for the owner and admins: the way back from that view)."""
     scope = {"type": "chat", "chat_id": chat_id}
     if lang:
         cmds = [{"command": c, "description": bot.tr(lang, "leader_menu") if c == "app" else bot.tr(lang, "cmd")[c]}
@@ -399,11 +401,14 @@ def set_chat_menu(chat_id, lang=None, extra=()):
     _tg_quiet(calls)
 
 
-def owner_menus(chat_id, role, lang):
-    """The owner's chat after a change of view: a leader's menu and commands (with /me), or the
-    owner's own commands (with /setup, as /setup made them) and the bot's default menu button."""
+def view_menus(chat_id, acc, role, lang):
+    """The chat after a change of view: a leader's menu and commands (with /me, the way back), or
+    the person's own: an admin's are the bot's defaults, the owner's are the owner's commands (with
+    /setup, as /setup made them) and the bot's default menu button."""
     if role == "leader":
         return set_chat_menu(chat_id, lang, extra=("me",))
+    if not acc.get("owner"):
+        return set_chat_menu(chat_id)
     own = [{"command": c, "description": bot.tr(lang, "cmd")[c]} for c in bot.COMMANDS + ("setup",)]
     _tg_quiet([("setMyCommands", {"commands": own, "scope": {"type": "chat", "chat_id": chat_id}}),
                ("setChatMenuButton", {"chat_id": chat_id})])
@@ -640,31 +645,31 @@ def handle_callback(cq):
             return
         state, acc = who(frm)
         if state == "ok" and acc["role"] == "leader":    # the menu button follows the language
-            set_chat_menu(chat_id, code, extra=("me",) if acc.get("owner") else ())
+            set_chat_menu(chat_id, code, extra=("me",) if acc.get("can_view") else ())
         if src == "w":                                   # the welcome, now in that language; then next step
             edit(chat_id, mid, bot.welcome_text(code, em, with_pick=False))
             return home(chat_id, state, acc, code, em)
         if src == "m" and state == "ok":
             on = digest_on(frm["id"])
-            return edit(chat_id, mid, bot.me_text(acc, on, code, em), me_kb(code, em, on, acc.get("owner"), acc["role"]))
+            return edit(chat_id, mid, bot.me_text(acc, on, code, em), me_kb(code, em, on, acc))
         return edit(chat_id, mid, f"{escape(bot.tr(code, 'lang_title'))}: {bot.LANG_NAMES[code]}")
     state, acc = who(frm)
     lang = bot.lang_of(q, frm)
     if state != "ok":
         answer_cb(cq["id"])
         return gate(chat_id, state, lang, em)
-    if acc.get("owner") and (data == "me:view" or parts[0] == "view"):   # from any view
+    if acc.get("can_view") and (data == "me:view" or parts[0] == "view"):   # from any view
         answer_cb(cq["id"])
         if data == "me:view":
             return edit(chat_id, mid, view_text(lang), view_kb(lang, acc["role"]))
-        return switch_view(chat_id, frm, parts[1] if len(parts) > 1 else "", lang, em, mid)
+        return switch_view(chat_id, frm, acc, parts[1] if len(parts) > 1 else "", lang, em, mid)
     if acc["role"] == "leader":
         answer_cb(cq["id"])
         return home(chat_id, state, acc, lang, em)
     if data == "me:digest":
         on = bot.toggle_digest(q, frm["id"])
         answer_cb(cq["id"], bot.tr(lang, "digest_done_on" if on else "digest_done_off"))
-        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc.get("owner"), acc["role"]))
+        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc))
     answer_cb(cq["id"])
     if parts[0] == "nav":
         what = parts[1] if len(parts) > 1 else "today"
@@ -683,7 +688,7 @@ def handle_callback(cq):
                     app_kb(bot.tr(lang, "login_btn"), em=em, glyph="login"))
     if data == "me:back":
         on = digest_on(frm["id"])
-        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc.get("owner"), acc["role"]))
+        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc))
 
 
 def setup(chat_id, lang):
@@ -719,7 +724,8 @@ def handle_update(update):
         else:
             home(chat_id, state, acc, row["lang"], em)
         if state == "ok" and not acc.get("owner"):       # after the reply: a leader's menu, or the defaults
-            set_chat_menu(chat_id, ((row and row["lang"]) or "uz") if acc["role"] == "leader" else None)
+            set_chat_menu(chat_id, ((row and row["lang"]) or "uz") if acc["role"] == "leader" else None,
+                          extra=("me",) if acc.get("can_view") else ())
         return
     lang = bot.lang_of(q, user)
     if cmd == "/lang":
@@ -736,7 +742,7 @@ def handle_update(update):
         if acc["role"] == "leader":
             set_chat_menu(chat_id)
         return
-    if cmd == "/me" and acc.get("owner") and acc["role"] == "leader":   # the owner's way back
+    if cmd == "/me" and acc.get("can_view") and acc["role"] == "leader":   # the way back from that view
         return send(chat_id, view_text(lang), reply_markup=view_kb(lang, acc["role"]))
     if acc["role"] == "leader":
         if cmd in ("/today", "/week"):
@@ -752,7 +758,7 @@ def handle_update(update):
     if cmd == "/me":
         on = digest_on(user["id"])
         return send(chat_id, bot.me_text(acc, on, lang, em),
-                    reply_markup=me_kb(lang, em, on, acc.get("owner"), acc["role"]))
+                    reply_markup=me_kb(lang, em, on, acc))
     if cmd == "/setup" and acc.get("owner"):
         return setup(chat_id, lang)
     if cmd in OLD_ADMIN_CMDS and acc.get("is_admin"):
@@ -1044,11 +1050,10 @@ def app_action(user, action, body):
         state, acc = who(user)
         if state != "ok":
             r = {"ok": False, "error": "forbidden"}
-        elif action == "view":                        # the owner's view, from any view
-            r = (auth.set_owner_view(q, str(body.get("role") or "")) if acc.get("owner")
-                 else {"ok": False, "error": "forbidden"})
+        elif action == "view":                        # the owner's or an admin's view, from any view
+            r = auth.set_view(q, acc, str(body.get("role") or ""))
             if r["ok"]:
-                owner_menus(user["id"], r["role"], bot.lang_of(q, user))
+                view_menus(user["id"], acc, r["role"], bot.lang_of(q, user))
         elif action == "posts":                       # any signed-in user
             r = posts_page(body, channel_limit=50 if acc.get("role") == "leader" else 20)
         elif action in ("prefs_set", "leader_stats", "digest"):
