@@ -17,6 +17,7 @@ import sys
 import pandas as pd
 
 from config import DATA_DIR, INDICES_CSV, LLM_LABEL_VERSION
+from correct import apply_corrections
 from excel_exporter import export_results
 from indicator import ledger_rows, new_index_rows
 from llm_classifier import label_pending
@@ -97,6 +98,8 @@ def main() -> int:
 
     is_final = post_keys(work).isin(final)
     new_ledger = ledger_rows(work[is_final]).reset_index(drop=True)
+    new_ledger, _, notes = apply_corrections(new_ledger)       # hand corrections still for this version
+    print("\n".join(f"  correction {n}" for n in notes))
     new_pending = work[~is_final]
     channels = sorted(new_ledger["channel"].unique())
     indices = new_index_rows(new_ledger, typed(pd.DataFrame(columns=INDEX_COLS)), new_pending,

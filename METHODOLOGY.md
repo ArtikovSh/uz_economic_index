@@ -74,7 +74,19 @@ tushumining o'sishi soliq oshishi emas; salomatlik va uy-ro'zg'or mahsulotlari r
 `rebuild`): eski versiyadagi postlar qayta belgilanadi (joriy versiyadagilariga tegilmaydi,
 ular uchun qayta pul to'lanmaydi), Xabarlar va Indekslar jadvallari, baza va Sheets qaytadan
 yoziladi. Run to'xtab qolsa, olingan belgilar `data/relabel.csv` da qoladi va keyingi run
-ulardan davom etadi. Bu jadvallar o'zgarmasligi qoidasidan yagona istisno.
+ulardan davom etadi. Bu jadvallar o'zgarmasligi qoidasidan birinchi istisno.
+
+Ikkinchi istisno — **qo'lda tuzatish** (`corrections.py`, workflow'da `correct`). Model metodologiyaga
+zid belgi qo'ygan yakunlangan post egasining qarori bilan tuzatiladi. Har bir yozuvda post,
+o'zgaradigan maydon, sabab va tuzatilayotgan belgi versiyasi ko'rsatiladi. `correct.py` belgini
+o'zgartiradi va faqat shu kunni o'z ichiga olgan e'lon qilingan indeks qatorlarini (kun, hafta, oy,
+chorak, yil) qayta hisoblaydi; boshqa qatorlar va izohlar o'zgarmaydi, baza va Sheets yangilanadi.
+Tuzatilgan post o'z versiyasini saqlaydi, modeli esa `:qo'lda` belgisini oladi (masalan,
+`gpt-6-luna:qo'lda`). Post yangi versiyadagi qoidalar bilan qayta belgilansa, tuzatish endi
+qo'llanmaydi — yangi qoida uni o'zi to'g'ri belgilashi kerak; `rebuild.py` va `history.py` jadvalni
+qayta yozganda joriy versiyadagi tuzatishlarni yana qo'llaydi. Birinchi tuzatish (2026-11-30):
+28-noyabrdagi besh post — "noqonuniy ishlagan xorijliklarga jarima va deportatsiya" −0.4 dan +0.4
+ga (qonun buzganlarga qarshi chora, mahalliy mehnat bozorini himoya qiladi).
 
 Postlarni OpenAI belgilaydi: `gpt-6-luna`, u ishlamasa `gpt-5-mini`. Javob qat'iy JSON sxema
 bo'yicha olinadi, OpenAI postlarni saqlamaydi (`store: false`).

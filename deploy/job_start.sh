@@ -4,7 +4,7 @@
 # SSH and by the daily timer (uzei-daily.service):
 #   bash /opt/uzei/current/deploy/job_start.sh history 2026-08..2026-09 [--fresh]
 #   bash /opt/uzei/current/deploy/job_start.sh daily [2026-11-20..2026-11-22] [--scheduled]
-#   bash /opt/uzei/current/deploy/job_start.sh rebuild | check
+#   bash /opt/uzei/current/deploy/job_start.sh rebuild | check | correct
 # The code and the Python environment are pinned when the job starts, so an update installed
 # while it runs (deploy/setup.sh) does not change it under its feet.
 set -euo pipefail
@@ -12,7 +12,7 @@ set -euo pipefail
 WORK=/var/lib/uzei/work
 KIND=${1:-}
 [ $# -gt 0 ] && shift
-case "$KIND" in history|daily|rebuild|check) ;; *) echo "::error::Unknown job '$KIND'."; exit 2 ;; esac
+case "$KIND" in history|daily|rebuild|check|correct) ;; *) echo "::error::Unknown job '$KIND'."; exit 2 ;; esac
 for a in "$@"; do        # deploy/job.py checks the exact shapes; nothing else reaches the command line
   if ! [[ "$a" =~ ^(--fresh|--scheduled|[0-9]{4}-[0-9]{2}(-[0-9]{2})?(\.\.[0-9]{4}-[0-9]{2}(-[0-9]{2})?)?)$ ]]; then
     echo "::error::Wrong argument for $KIND: $a"; exit 2

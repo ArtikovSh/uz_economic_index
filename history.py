@@ -24,6 +24,7 @@ import pandas as pd
 
 from channel_list import active_channels
 from config import INDICES_CSV, LLM_LABEL_VERSION
+from correct import apply_corrections
 from excel_exporter import export_results
 from indicator import ledger_rows, local_day, new_index_rows
 from llm_classifier import label_pending
@@ -131,6 +132,7 @@ def main(spec, fresh=False):
     if status["error"]:
         problems.append(f"Belgilash: {status['error']}")
     ledger, pending = finalize(ledger, pending)
+    ledger, _, _ = apply_corrections(ledger)                   # a fresh archive gets them again
     indices = new_index_rows(ledger, typed(pd.DataFrame(columns=INDEX_COLS)), pending, target,
                              sorted(ledger["channel"].unique()) if len(ledger) else channels)
     indices = fix_day_notes(indices, ledger) if len(indices) else indices

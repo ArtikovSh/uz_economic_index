@@ -3,7 +3,8 @@ Storage: two append-only tables plus a small staging file.
 
   data/messages.csv – "Xabarlar": every collected post with its labels and index
                       flags, in date order. A post is appended once its day is final
-                      and the row is never changed afterwards.
+                      and the row is never changed afterwards (except by rebuild.py
+                      and the documented hand corrections, correct.py).
   data/indices.csv  – "Indekslar": one row per closed day, week, month, quarter and
                       year. Append-only as well.
   data/pending.csv  – posts already collected whose day is not final yet (waiting for

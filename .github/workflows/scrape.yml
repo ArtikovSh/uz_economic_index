@@ -14,6 +14,10 @@ on:
         description: "Relabel the posts labelled with older rules and rebuild all tables (rebuild.py)"
         type: boolean
         default: false
+      correct:
+        description: "Apply the hand corrections (corrections.py) and recount the days they touch (correct.py)"
+        type: boolean
+        default: false
       backfill_days:
         description: "Missed Tashkent days to collect first (YYYY-MM-DD..YYYY-MM-DD); empty = none"
         required: false
@@ -39,11 +43,16 @@ jobs:
       - name: Start on the server
         env:
           REBUILD: ${{ inputs.rebuild }}
+          CORRECT: ${{ inputs.correct }}
           DAYS: ${{ inputs.backfill_days }}
         run: |
           DAYS=$(echo "$DAYS" | tr -d '[:space:]')
-          if [ "$REBUILD" = true ]; then
+          if [ "$REBUILD" = true ] && [ "$CORRECT" = true ]; then
+            echo "::error::Choose either rebuild or correct, not both."; exit 1
+          elif [ "$REBUILD" = true ]; then
             JOB="rebuild"
+          elif [ "$CORRECT" = true ]; then
+            JOB="correct"
           elif [ -z "$DAYS" ]; then
             JOB="daily"
           elif [[ "$DAYS" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}(\.\.[0-9]{4}-[0-9]{2}-[0-9]{2})?$ ]]; then

@@ -8,6 +8,7 @@ Started by deploy/job_start.sh as a transient systemd unit (user uzei, working d
     job.py history 2026-08..2026-09 [--fresh]    the archive, month by month (history.py)
     job.py daily [2026-11-20..2026-11-22] [--scheduled]   the daily run (main.py), first the missed days
     job.py rebuild                                relabel posts with older rules (rebuild.py)
+    job.py correct                                apply the hand corrections (correct.py, corrections.py)
     job.py check                                  Telegram, OpenAI, Sheets, bot check (check.py)
 
 One job at a time: the lock file is held for the whole run, and the Telegram session is never used
@@ -34,7 +35,7 @@ DAYS = re.compile(r"\d{4}-\d{2}-\d{2}(\.\.\d{4}-\d{2}-\d{2})?")
 # No GitHub time limit here; the request caps keep the cost bounded (~6,000 requests ≈ $11).
 LIMITS = {"history": {"LLM_MAX_REQUESTS": "6000", "LLM_TIME_BUDGET_MIN": "720"},
           "rebuild": {"LLM_MAX_REQUESTS": "3500", "LLM_TIME_BUDGET_MIN": "720"}}
-STALE = ("history_report.txt", "run_problems.txt")      # left by the last run: never report them twice
+STALE = ("history_report.txt", "run_problems.txt", "correct_report.txt")      # left by the last run: never report them twice
 
 
 class Busy(Exception):
@@ -48,7 +49,8 @@ def parse(argv):
     kind, rest = argv[0], argv[1:]
     flags = {a for a in rest if a.startswith("--")}
     values = [a for a in rest if not a.startswith("--")]
-    allowed = {"history": {"--fresh"}, "daily": {"--scheduled"}, "rebuild": set(), "check": set()}
+    allowed = {"history": {"--fresh"}, "daily": {"--scheduled"}, "rebuild": set(), "check": set(),
+               "correct": set()}
     if kind not in allowed:
         raise ValueError(f"unknown job {kind!r}")
     if flags - allowed[kind] or len(values) > 1:
@@ -58,7 +60,7 @@ def parse(argv):
         raise ValueError(f"months must look like 2026-08 or 2026-08..2026-09, not {value!r}")
     if kind == "daily" and value and not DAYS.fullmatch(value):
         raise ValueError(f"days must look like 2026-11-20 or 2026-11-20..2026-11-22, not {value!r}")
-    if kind in ("rebuild", "check") and value:
+    if kind in ("rebuild", "check", "correct") and value:
         raise ValueError(f"{kind} takes no value")
     return kind, value, flags
 
@@ -165,11 +167,28 @@ def rebuild(env, _value, _flags):
     return 1
 
 
+def correct(env, _value, _flags):
+    send(env, "Qo'lda tuzatishlar serverda qo'llanmoqda.")
+    ok = run(env, "correct.py")
+    synced = ok and run(env, "sync_to_db.py", "--indices")     # corrected labels + the recounted rows
+    sheets = ok and run(env, "sheets_sync.py", "--full")
+    lines = ["Qo'lda tuzatish: " + ("tugadi." if ok and synced and sheets else "muammo bilan tugadi."),
+             read("correct_report.txt", 3000)]
+    if not ok:
+        lines.append("Tuzatishlar qo'llanmadi, jadvallar o'zgarmadi (server logini ko'ring).")
+    elif not synced:
+        lines.append("Bazaga yozilmadi.")
+    if ok and not sheets:
+        lines.append("Google Sheets'ga yozilmadi.")
+    send(env, "\n".join(x for x in lines if x))
+    return 0 if ok and synced and sheets else 1
+
+
 def check(env, _value, _flags):
     return 0 if run(env, "check.py") else 1                # check.py sends its own summary
 
 
-JOBS = {"history": history, "daily": daily, "rebuild": rebuild, "check": check}
+JOBS = {"history": history, "daily": daily, "rebuild": rebuild, "check": check, "correct": correct}
 
 
 def github_busy(now=None):

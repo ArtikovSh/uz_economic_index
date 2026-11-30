@@ -15,7 +15,7 @@ A day is FINAL when all its posts are labelled and either every channel was coll
 or the pipeline has moved on to a later day. Final days are appended to the posts
 table in date order (oldest first, never skipping an earlier open day); a period's
 index row is appended once its last day is final, or once no more data can arrive.
-Nothing already appended is ever changed.
+Nothing already appended is ever changed (rebuild.py and correct.py are the documented exceptions).
 """
 import re
 from datetime import timedelta

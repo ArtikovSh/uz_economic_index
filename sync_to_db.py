@@ -20,6 +20,7 @@ import sys
 
 import pandas as pd
 
+from corrections import MANUAL
 from store import load_ledger, load_indices
 
 DB_URL = os.getenv("SUPABASE_DB_URL") or os.getenv("DATABASE_URL") or ""
@@ -77,7 +78,10 @@ def sync_posts(conn, ledger):
         cur.execute("select channel, message_id, label_version from labels")
         db = {(c, int(m)): v for c, m, v in cur.fetchall()}
     keys = list(zip(ledger["channel"].astype(str), ledger["message_id"].astype(int)))
-    todo = ledger[[db.get(k) != v for k, v in zip(keys, ledger["label_version"].astype(str))]]
+    # a hand-corrected post keeps its label version, so it is written on every sync (a few rows)
+    manual = ledger["label_model"].astype(str).str.endswith(MANUAL).to_numpy()
+    newer = pd.Series([db.get(k) != v for k, v in zip(keys, ledger["label_version"].astype(str))]).to_numpy()
+    todo = ledger[newer | manual]
     if todo.empty:
         print("  messages/labels: up to date")
         return

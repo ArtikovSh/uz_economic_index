@@ -48,6 +48,7 @@ def jobs(tmp_path, monkeypatch):
     (["daily", "2026-11-20..2026-11-22", "--scheduled"], ("daily", "2026-11-20..2026-11-22", {"--scheduled"})),
     (["rebuild"], ("rebuild", "", set())),
     (["check"], ("check", "", set())),
+    (["correct"], ("correct", "", set())),
 ])
 def test_accepted_jobs(argv, expected):
     assert job.parse(argv) == expected
@@ -56,7 +57,7 @@ def test_accepted_jobs(argv, expected):
 @pytest.mark.parametrize("argv", [
     [], ["deploy"], ["history"], ["history", "2026-13"], ["history", "2026-08;rm -rf /"],
     ["history", "2026-08", "2026-09"], ["history", "2026-08", "--scheduled"], ["daily", "2026-11"],
-    ["daily", "--fresh"], ["rebuild", "2026-08"], ["check", "--fresh"],
+    ["daily", "--fresh"], ["rebuild", "2026-08"], ["check", "--fresh"], ["correct", "2026-11-28"],
 ])
 def test_anything_else_is_refused(argv):
     with pytest.raises(ValueError):
@@ -142,6 +143,19 @@ def test_rebuild_syncs_everything_only_when_it_finished(jobs):
     assert "the tables were not changed" in sent[-1]
 
 
+def test_correct_recounts_then_syncs_the_indices_and_sheets(jobs):
+    sent, calls, results = jobs
+    Path("correct_report.txt").write_text("from the last run", encoding="utf-8")
+    assert job.main(["correct"]) == 0
+    assert "from the last run" not in sent[-1]                   # an old report is never sent again
+    assert calls == [("correct.py",), ("sync_to_db.py", "--indices"), ("sheets_sync.py", "--full")]
+    assert "tugadi" in sent[-1]
+    calls.clear()
+    results["correct.py"] = False
+    assert job.main(["correct"]) == 1
+    assert calls == [("correct.py",)] and "o'zgarmadi" in sent[-1]
+
+
 def test_a_busy_server_starts_nothing(jobs, monkeypatch):
     sent, calls, results = jobs
 
@@ -205,6 +219,7 @@ def test_deploy_scripts_parse(script):
     (["history", "$(reboot)"], 2),
     (["daily", "--scheduled"], 1),
     (["deploy"], 2),
+    (["correct"], 1),
 ])
 def test_job_start_lets_only_known_shapes_through(args, code):
     if Path("/var/lib/uzei/work/data").is_dir():
