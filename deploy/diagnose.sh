@@ -56,8 +56,11 @@ show "App log, last 3 hours" '
 # The pipeline (deploy/job.py): the last job's state, the daily timer, and the log of the newest job.
 show "Pipeline jobs" '
   echo "last job: $(cat /var/lib/uzei/work/job_status.json 2>/dev/null || echo none)"
-  echo "daily collection timer: $(systemctl is-enabled uzei-daily.timer 2>/dev/null || echo not installed), next: $(systemctl show uzei-daily.timer -p NextElapseUSecRealtime --value 2>/dev/null)"
-  echo "archive: $(ls /var/lib/uzei/work/data/messages 2>/dev/null | wc -l) month files, $(($(wc -l < /var/lib/uzei/work/data/pending.csv 2>/dev/null || echo 1) - 1)) posts waiting"
+  st=$(systemctl is-enabled uzei-daily.timer 2>/dev/null) || true
+  echo "daily collection timer: ${st:-not installed}$([ "$st" = enabled ] && echo ", next: $(systemctl show uzei-daily.timer -p NextElapseUSecRealtime --value)")"
+  # posts, not lines: a post text can span several lines of the file
+  waiting=$(python3 -c "import csv; print(sum(1 for _ in csv.reader(open(\"/var/lib/uzei/work/data/pending.csv\", encoding=\"utf-8\"))) - 1)" 2>/dev/null || echo "?")
+  echo "archive: $(ls /var/lib/uzei/work/data/messages 2>/dev/null | wc -l) month files, $waiting posts waiting to be labelled or finalised"
   systemctl list-units "uzei-job-*" --no-legend --no-pager 2>/dev/null | head -n 5' 10
 show "Newest job log" '
   u=$(cat /var/lib/uzei/work/last_unit 2>/dev/null)
