@@ -9,7 +9,9 @@
 # 4. /etc/uzei/cutover marks the move: from then on the pipeline writes to this database
 #    (deploy/db_route.sh) and copy_db.sh never copies Supabase over it again.
 # The morning summaries follow the webhook by themselves (webhook_here in app/api/index.py).
-# Safe to repeat.
+# Safe to repeat. With ONLY_IF_MOVED=1 (every server update after the move) it changes nothing
+# when the webhook and the menu button already point to DOMAIN, and moves them when the address
+# changed (variable SERVER_DOMAIN).
 set -euo pipefail
 DOMAIN=${DOMAIN:?DOMAIN is required}
 URL="https://$DOMAIN/api/index"
@@ -51,7 +53,12 @@ def call(method, **params):
 
 
 url = sys.argv[1]
+app = url.rsplit("/api/", 1)[0] + "/"
 before = call("getWebhookInfo")
+if os.environ.get("ONLY_IF_MOVED") and before.get("url") == url:
+    if (call("getChatMenuButton").get("web_app") or {}).get("url") == app:
+        print(url)                                     # already here: nothing is changed
+        sys.exit(0)
 hook = {"url": url, "secret_token": os.environ["WEBHOOK_SECRET"], "drop_pending_updates": False}
 for key in ("allowed_updates", "max_connections"):     # keep what the old address had
     if before.get(key):
@@ -61,11 +68,15 @@ if call("getWebhookInfo").get("url") != url:
     sys.exit("::error::Telegram did not take the new webhook address")
 menu = call("getChatMenuButton")
 call("setChatMenuButton", menu_button={"type": "web_app", "text": menu.get("text") or "Dashboard",
-                                       "web_app": {"url": url.rsplit("/api/", 1)[0] + "/"}})
+                                       "web_app": {"url": app}})
 print(before.get("url", ""))
 PY
 )
 
+if [ -n "${ONLY_IF_MOVED:-}" ] && [ "$OLD" = "$URL" ]; then
+  echo "::notice::The bot already uses https://$DOMAIN (webhook and menu button); Telegram was not changed."
+  exit 0
+fi
 if [ "$OLD" != "$URL" ] && [ -n "$OLD" ]; then
   printf '%s\n' "$OLD" > /etc/uzei/previous_webhook
 fi

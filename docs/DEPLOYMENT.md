@@ -192,8 +192,8 @@ yangilashni GitHub'ning `server` workflow'i SSH orqali bajaradi (`deploy/setup.s
 PostgreSQL 17 (faqat ichki: ilova parolsiz, GitHub tunnel orqali parol bilan), bot va Mini App API (`deploy/serve.py`, systemd
 `uzei-app`), HTTPS (Caddy), firewall (22, 80, 443), faqat kalit bilan SSH, fail2ban,
 avtomatik xavfsizlik yangilanishlari va har kecha 03:30 da baza nusxasi
-(`/var/backups/uzei`, 14 kun). Manzil: `https://<IP chiziqcha bilan>.sslip.io` yoki
-`SERVER_DOMAIN` o'zgaruvchisi.
+(`/var/backups/uzei`, 14 kun). Manzil: `SERVER_DOMAIN` o'zgaruvchisi (o'z domen, pastga qarang) yoki
+`https://<IP chiziqcha bilan>.sslip.io`.
 
 Birinchi marta (bir martalik):
 
@@ -226,6 +226,16 @@ Yangilash: o'sha workflow'ni qayta ishga tushirish (`copy_data` siz — server b
      ko'rsatgan joydan ketadi (`webhook_here`), shuning uchun hech kim uni ikki marta olmaydi.
 
 `health` workflow'i webhook manzilini Telegram'dan oladi, shuning uchun o'zi serverni tekshira boshlaydi.
+
+### O'z domen (masalan `esm.pul-kredit.uz`)
+
+1. Domen DNS'ida A yozuvi: nom `esm`, qiymat — server IP (`SERVER_HOST`), TTL 3600.
+   Domen hech qayerga qayta yo'naltirilmasin (CNAME/proksi yo'q); CAA yozuvi bo'lsa, `letsencrypt.org` ga ruxsat bo'lsin.
+2. GitHub → *Settings → Secrets and variables → Actions → Variables*: `SERVER_DOMAIN` = `esm.pul-kredit.uz`.
+3. *Actions → server → Run workflow* (belgisiz). Workflow avval domen shu serverga qarashini
+   tekshiradi (aks holda hech narsani o'zgartirmaydi), so'ng Caddy yangi domenga sertifikat oladi,
+   ilova manzili (`WEBAPP_URL`) yangilanadi, Telegram webhook'i va menyu tugmasi yangi domenga o'tadi.
+   Eski `sslip.io` manzili ham ishlayveradi: chatdagi eski xabarlarning tugmalari ochiladi.
 
 ### Yig'ish serverda (`deploy/job.py`)
 

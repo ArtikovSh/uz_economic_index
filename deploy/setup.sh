@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs or updates the project on its own server (Ubuntu 24.04). Run as root by
 # .github/workflows/server.yml from the uploaded release folder:
-#   DOMAIN=<host name> REL=<release id> bash /opt/uzei/releases/<REL>/deploy/setup.sh
+#   DOMAIN=<host name> [ALIASES="<older names>"] REL=<release id> bash /opt/uzei/releases/<REL>/deploy/setup.sh
 # Every step is safe to repeat: a second run only updates what changed.
 #
 # Result: PostgreSQL 17 (local only, no password: the app's system user "uzei" signs in through
@@ -189,7 +189,10 @@ fi
 install -d -o caddy -g caddy -m 755 /var/log/caddy
 touch /var/log/caddy/uzei.log
 chown caddy:caddy /var/log/caddy/uzei.log*
-sed "s/__DOMAIN__/$DOMAIN/" "$SRC/deploy/Caddyfile" > /etc/caddy/Caddyfile
+# the site answers on DOMAIN and on the older names in ALIASES (e.g. the sslip.io one), each with its own certificate
+SITES="$DOMAIN"
+for a in ${ALIASES:-}; do SITES="$SITES, $a"; done
+sed "s/__DOMAIN__/$SITES/" "$SRC/deploy/Caddyfile" > /etc/caddy/Caddyfile
 sudo -u caddy env HOME=/var/lib/caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 systemctl enable caddy >/dev/null 2>&1
 if systemctl is-active --quiet caddy; then

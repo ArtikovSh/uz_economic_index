@@ -11,7 +11,7 @@ name: server
 #
 # Secrets: SERVER_HOST (the server's IP), SERVER_SSH_KEY (private key whose public half is
 # deploy/authorized_keys, put on the server once through the provider's console).
-# Optional variable SERVER_DOMAIN; empty = <ip with dashes>.sslip.io.
+# Optional variable SERVER_DOMAIN (an own domain whose A record points here); empty = <ip with dashes>.sslip.io.
 # Results are written as notices/errors on the run page (readable without signing in).
 
 on:
@@ -66,6 +66,33 @@ jobs:
             echo "::error::The server refused the key: put deploy/authorized_keys into /root/.ssh/authorized_keys first."; exit 1
           fi
 
+      # The address: the variable SERVER_DOMAIN (e.g. esm.pul-kredit.uz), else <ip with dashes>.sslip.io.
+      # An own domain must already point here (an A record to SERVER_HOST), otherwise nothing changes.
+      # The sslip.io name keeps working beside it, so buttons in older chat messages still open.
+      - name: Choose the address
+        env:
+          SERVER_DOMAIN: ${{ vars.SERVER_DOMAIN }}
+        run: |
+          IPNAME="$(echo "$HOST" | tr . -).sslip.io"
+          DOMAIN=$(echo "$SERVER_DOMAIN" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          ALIASES=""
+          if [ -z "$DOMAIN" ] || [ "$DOMAIN" = "$IPNAME" ]; then
+            DOMAIN=$IPNAME
+          else
+            if ! [[ "$DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+              echo "::error::SERVER_DOMAIN '$DOMAIN' is not a host name (like esm.pul-kredit.uz). Nothing was changed."; exit 1
+            fi
+            IPS=$(getent ahostsv4 "$DOMAIN" | awk '{print $1}' | sort -u | tr '\n' ' ' | sed 's/ $//')
+            if [ "$IPS" != "$HOST" ]; then
+              echo "::error::$DOMAIN does not point to this server yet (it resolves to: ${IPS:-nothing}). At the domain's DNS add an A record: name ${DOMAIN%%.*}, value $HOST; wait until it resolves, then run this again. Nothing was changed."
+              exit 1
+            fi
+            ALIASES=$IPNAME
+            echo "::notice::$DOMAIN points to this server ($HOST)."
+          fi
+          echo "DOMAIN=$DOMAIN" >> "$GITHUB_ENV"
+          echo "ALIASES=$ALIASES" >> "$GITHUB_ENV"
+
       - name: Upload the release
         run: |
           REL="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=10 HEAD)"
@@ -107,13 +134,8 @@ jobs:
 
       - name: Install or update
         env:
-          SERVER_DOMAIN: ${{ vars.SERVER_DOMAIN }}
           DAILY: ${{ vars.DAILY_COLLECTION == 'on' && 'on' || 'off' }}
-        run: |
-          DOMAIN="$SERVER_DOMAIN"
-          [ -n "$DOMAIN" ] || DOMAIN="$(echo "$HOST" | tr . -).sslip.io"
-          echo "DOMAIN=$DOMAIN" >> "$GITHUB_ENV"
-          ssh root@"$HOST" "DOMAIN=$DOMAIN REL=$REL DAILY=$DAILY bash /opt/uzei/releases/$REL/deploy/setup.sh"
+        run: ssh root@"$HOST" "DOMAIN=$DOMAIN ALIASES=$ALIASES REL=$REL DAILY=$DAILY bash /opt/uzei/releases/$REL/deploy/setup.sh"
 
       # The archive (data/) lives on the server from now on; the repository only gets copies
       # (data-mirror.yml). It is sent once, when the server has none, and never written over.
@@ -156,6 +178,13 @@ jobs:
           HTTP=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://$DOMAIN/" || true)
           echo "::error::https://$DOMAIN check failed: API $API, page $PAGE; port 80 $(port 80), port 443 $(port 443), plain HTTP answer $HTTP; curl: $(tail -n 1 https.err)"
           exit 1
+
+      # After the bot moved here: when the address changed (SERVER_DOMAIN), Telegram's webhook and
+      # the menu button follow it. Nothing is sent to Telegram when they already point here.
+      - name: Point the bot at the address
+        if: ${{ !inputs.cutover }}
+        run: |
+          ssh root@"$HOST" "if [ -f /etc/uzei/cutover ]; then ONLY_IF_MOVED=1 DOMAIN=$DOMAIN bash /opt/uzei/current/deploy/cutover.sh; else echo 'The bot has not moved to this server; nothing to point.'; fi"
 
       - name: Diagnose
         if: (failure() || inputs.show_log) && env.DOMAIN != ''
