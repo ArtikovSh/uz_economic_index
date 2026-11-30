@@ -352,3 +352,46 @@ def test_sheets_empty_reports(monkeypatch):
     assert sheets_sync.main(full=True) == 0
     for name in HEADERS:
         assert sheet.tabs[name].values == [HEADERS[name]]
+
+
+class _Answer:
+    def __init__(self, code):
+        self.status_code, self.text = code, ""
+
+    def json(self):
+        return {"error": {"code": self.status_code, "message": "refused", "status": "X"}}
+
+
+def test_sheets_quota_refusal_waits_and_sends_again(monkeypatch, real_data, real_tables):
+    """Google's 60 writes a minute: a full rebuild of the whole archive used to stop half-way."""
+    sheet = FakeSpreadsheet()
+    _mock_google(monkeypatch, sheet, real_data)
+    waits = []
+    monkeypatch.setattr(sheets_sync.time, "sleep", waits.append)
+    assert sheets_sync.main(full=True) == 0                        # tabs exist; now the refusals
+    posts = sheet.tabs["Xabarlar"]
+    real_append, refused = posts.append_rows, []
+
+    def append_rows(values, value_input_option):
+        if len(refused) < 2:
+            refused.append(1)
+            raise gspread.exceptions.APIError(_Answer(429))       # nothing written
+        return real_append(values, value_input_option)
+    posts.append_rows = append_rows
+    assert sheets_sync.main(full=True) == 0
+    assert waits == [sheets_sync.QUOTA_WAIT] * 2
+    assert posts.values == [HEADERS["Xabarlar"], *sheets_sync._rows(real_tables["Xabarlar"])]  # each row once
+
+
+def test_sheets_server_error_is_not_repeated_for_an_append(monkeypatch, real_data):
+    sheet = FakeSpreadsheet()
+    _mock_google(monkeypatch, sheet, real_data)
+    monkeypatch.setattr(sheets_sync.time, "sleep", lambda s: None)
+    assert sheets_sync.main(full=True) == 0
+    posts = sheet.tabs["Xabarlar"]
+
+    def append_rows(values, value_input_option):
+        raise gspread.exceptions.APIError(_Answer(503))           # may have been written half-way
+    posts.append_rows = append_rows
+    with pytest.raises(gspread.exceptions.APIError):
+        sheets_sync.main(full=True)

@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -20,9 +21,31 @@ SHEET_ID = os.getenv("GSHEET_ID", "").strip()
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 LEGACY_TABS = ["Indekslar", "Kunlik indeks", "Oylik indeks"]
 CHUNK = 2000
+# Google allows one account 60 write requests a minute. A full rebuild of ~137k posts is ~70
+# appends, so it hits the limit: a refused request (429) waits a minute and is sent again.
+QUOTA_WAIT = 65
+RETRIES = 5
 KEYS = {"Kunlik": ["Sana"], "Haftalik": ["Davr"], "Oylik": ["Davr"],
         "Choraklik": ["Davr"], "Yillik": ["Davr"], "Mavzular": ["Sana", "Mavzu"],
         "Xabarlar": ["Havola"]}
+
+
+def _call(fn, *args, idempotent=True, **kwargs):
+    """One Sheets request. A quota refusal (429: nothing was written) waits and is sent again;
+    a server error (5xx) is retried only for requests that are safe to repeat — an append that
+    failed half-way could otherwise add its rows twice."""
+    from gspread.exceptions import APIError
+
+    for attempt in range(RETRIES + 1):
+        try:
+            return fn(*args, **kwargs)
+        except APIError as e:
+            code = getattr(e, "code", 0) or 0
+            again = code == 429 or (idempotent and code >= 500)
+            if not again or attempt == RETRIES:
+                raise
+            print(f"  Google Sheets answered {code}; waiting {QUOTA_WAIT} s, then sending it again")
+            time.sleep(QUOTA_WAIT)
 
 
 def _rows(frame):
@@ -37,7 +60,7 @@ def _missing(ws, rows, key_cols):
     first, last = min(key_cols), max(key_cols)
     key_range = f"{rowcol_to_a1(2, first)}:{rowcol_to_a1(1, last)[:-1]}"
     present = {tuple(str(row[c - first]) if c - first < len(row) else "" for c in key_cols)
-               for row in ws.get(key_range)}
+               for row in _call(ws.get, key_range)}
     new = []
     for row in rows:
         key = tuple(str(row[c - 1]) for c in key_cols)
@@ -79,8 +102,8 @@ def _format_requests(ws, header, row_count, index, old_rules):
 
 def sync_tables(sh, tables, full=False):
     """Read keys once per tab, batch formatting, then write at most CHUNK rows at a time."""
-    existing = {ws.title: ws for ws in sh.worksheets()}
-    metadata = sh.fetch_sheet_metadata(params={"fields": "sheets(properties(sheetId),conditionalFormats)"})
+    existing = {ws.title: ws for ws in _call(sh.worksheets)}
+    metadata = _call(sh.fetch_sheet_metadata, params={"fields": "sheets(properties(sheetId),conditionalFormats)"})
     rule_counts = {sheet["properties"]["sheetId"]: len(sheet.get("conditionalFormats", []))
                    for sheet in metadata["sheets"]}
     requests, plans = [], []
@@ -89,8 +112,9 @@ def sync_tables(sh, tables, full=False):
         ws = existing.get(title)
         created = ws is None
         if created:
-            ws = sh.add_worksheet(title=title, rows=max(2, len(rows) + 1), cols=len(header))
-        rebuild = created or full or title == "Info" or ws.row_values(1) != header
+            ws = _call(sh.add_worksheet, title=title, rows=max(2, len(rows) + 1), cols=len(header),
+                       idempotent=False)
+        rebuild = created or full or title == "Info" or _call(ws.row_values, 1) != header
         if rebuild:
             new = rows
             row_count = max(2, len(rows) + 1)
@@ -102,14 +126,14 @@ def sync_tables(sh, tables, full=False):
     # New tabs exist before deletion, so migration also works when only legacy tabs exist.
     requests.extend({"deleteSheet": {"sheetId": existing[title].id}}
                     for title in LEGACY_TABS if title in existing)
-    sh.batch_update({"requests": requests})
+    _call(sh.batch_update, {"requests": requests}, idempotent=False)
     for ws, header, new, rebuild, created in plans:
         if rebuild:
             if not created:
-                ws.clear()
-            ws.update([header], range_name="A1", value_input_option="RAW")
+                _call(ws.clear)
+            _call(ws.update, [header], range_name="A1", value_input_option="RAW")
         for i in range(0, len(new), CHUNK):
-            ws.append_rows(new[i:i + CHUNK], value_input_option="RAW")
+            _call(ws.append_rows, new[i:i + CHUNK], value_input_option="RAW", idempotent=False)
         print(f"  {ws.title}: +{len(new)} rows" + (" (rebuilt)" if rebuild else ""))
 
 
@@ -126,7 +150,7 @@ def main(full=False) -> int:
         return 1
     gc = gspread.service_account_from_dict(creds, scopes=SCOPES)
     try:
-        sh = gc.open_by_key(SHEET_ID)
+        sh = _call(gc.open_by_key, SHEET_ID)
     except (gspread.SpreadsheetNotFound, gspread.exceptions.APIError):
         print("::error::Cannot open the sheet: check GSHEET_ID and the service account's Editor access.")
         return 1
