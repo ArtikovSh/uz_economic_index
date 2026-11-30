@@ -108,19 +108,21 @@ def main(spec, fresh=False):
         if not todo:
             report.append(f"{label}: allaqachon yig'ilgan.")
             continue
-        got, failed = 0, []
+        # A channel that posts rarely has empty days, so its window is checked again on every run;
+        # posts already stored are skipped, and only the new ones are counted in the report.
+        before, failed = len(pending), []
         try:
             for ch, (start, end) in todo.items():        # each channel only over the days it lacks
                 new, failures = asyncio.run(run_scraper([ch], start, end))
                 pending = add_to_pending(pending, ledger, new)
-                got += len(new)
                 failed += [f"{ch}: {err}" for err in failures.values()]
             save_pending(pending)
         except SessionError as e:
             save_pending(pending)
             problems.append(f"Telegram sessiyasi ishlamayapti: {e}")
             break
-        report.append(f"{label}: {got} post yig'ildi ({len(todo)} kanal)."
+        got = len(pending) - before
+        report.append(f"{label}: {got} ta yangi post ({len(todo)} kanal tekshirildi)."
                       + (" Yig'ilmadi: " + "; ".join(failed) if failed else ""))
 
     used = ledger["label_model"].dropna()

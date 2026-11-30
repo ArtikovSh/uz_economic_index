@@ -66,23 +66,27 @@ def test_months_and_days():
 
 def test_two_months_then_the_rest_of_the_current_month(tmp_path, monkeypatch):
     store = empty_store(tmp_path)
-    calls = setup(monkeypatch, store, quiet={("@b", date(2026, 1, 7))})
+    calls = setup(monkeypatch, store, quiet={("@b", date(2026, 1, 7)), ("@b", date(2026, 1, 20))})
     assert history.main("2026-01..2026-03", fresh=True) == 0
     ledger, idx = store["ledger"], store["indices"]
-    assert len(ledger) == 2 * (31 + 10) - 1 and set(ledger["label_version"]) == {LLM_LABEL_VERSION}
+    assert len(ledger) == 2 * (31 + 10) - 2 and set(ledger["label_version"]) == {LLM_LABEL_VERSION}
     assert ledger["date"].is_monotonic_increasing
     kun = idx[idx["period_type"] == "kun"].set_index("period")
     assert len(kun) == 41 and kun.loc["2026-01-07", "note"] == "yig'ilmagan kanal: @b"
     assert "2026-01" in set(idx.loc[idx["period_type"] == "oy", "period"])
     report = (tmp_path / "report.txt").read_text(encoding="utf-8")
-    assert "2026-01: 61 post" in report and "2026-03: hali boshlanmagan" in report
+    assert "2026-01: 60 ta yangi post (2 kanal tekshirildi)" in report and "2026-03: hali boshlanmagan" in report
 
     calls.clear()                                       # later: the current month's remaining days
     monkeypatch.setattr(history, "target_day_range", lambda: (None, None, date(2026, 2, 15)))
     history.main("2026-01..2026-02")
     starts = sorted((ch, (s + timedelta(hours=5)).date()) for ch, s, _ in calls)
     assert starts == [("@a", date(2026, 2, 11)), ("@b", date(2026, 1, 7)), ("@b", date(2026, 2, 11))]   # only missing days
-    assert len(store["ledger"]) == 2 * (31 + 15) - 1
+    assert len(store["ledger"]) == 2 * (31 + 15) - 2
+    report = (tmp_path / "report.txt").read_text(encoding="utf-8")
+    # @b's quiet days are checked again (7-20 Jan); the posts between them are stored already
+    assert "2026-01: 0 ta yangi post (1 kanal tekshirildi)" in report
+    assert "2026-02: 10 ta yangi post (2 kanal tekshirildi)" in report
 
 
 def test_unfinished_labelling_waits_and_is_reported(tmp_path, monkeypatch):
