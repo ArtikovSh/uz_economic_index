@@ -32,4 +32,17 @@ CORRECTIONS = [
      "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
     {"channel": "@spotuz", "message_id": 41379, "version": "v10",
      "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
+    # the same law, 29-30 Nov ("4,4 mln so'm jarima"): the fiscal ones are labour_income like the rest
+    {"channel": "@oper_uz", "message_id": 133736, "version": "v10",
+     "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
+    {"channel": "@daryouz_dunyo_yangilillar_uz", "message_id": 153714, "version": "v10",
+     "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
+    {"channel": "@qoraxabar", "message_id": 178298, "version": "v10",
+     "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
+    {"channel": "@uzbekistanofficial", "message_id": 123709, "version": "v10",
+     "set": {"sentiment": 0.4, "primary_topic": "labour_income"}, "reason": _ILLEGAL_WORK},
+    {"channel": "@gazetauz", "message_id": 66036, "version": "v10",
+     "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
+    {"channel": "@uzbekistanofficial", "message_id": 123742, "version": "v10",
+     "set": {"sentiment": 0.4, "primary_topic": "labour_income"}, "reason": _ILLEGAL_WORK},
 ]
