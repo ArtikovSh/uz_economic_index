@@ -7,6 +7,10 @@ method and header:
                                     (needs the X-Telegram-Init-Data header)
   * GET   /api/index             -> Mini App data JSON (needs X-Telegram-Init-Data),
                                     or a health message in a plain browser.
+  * POST  /api/index?web=start|resend|verify|logout -> signing in from a plain browser (_web.py;
+                                    own server only, WEB_LOGIN=on; needs the X-ESM-Web header)
+  * POST  /api/index?action=..., GET /api/index with X-ESM-Web -> the same actions and data for a
+                                    browser session cookie
   * GET   /api/index?cron=digest -> morning summaries (Vercel cron or the own server's timer,
                                     needs CRON_SECRET; only where the bot's webhook points)
 
@@ -18,7 +22,8 @@ and the Mini App; BOT_ADMIN_ID is always the owner-admin. Roles: analyst / econo
 Admins also manage the channel list the pipeline collects (_channels.py). The bot's words in
 three languages are in _bot.py; /setup (_botsetup.py) configures its profile and icons.
 
-Env: TELEGRAM_BOT_TOKEN, BOT_ADMIN_ID, SUPABASE_DB_URL, [WEBAPP_URL], [WEBHOOK_SECRET], [CRON_SECRET].
+Env: TELEGRAM_BOT_TOKEN, BOT_ADMIN_ID, SUPABASE_DB_URL, [WEBAPP_URL], [WEBHOOK_SECRET], [CRON_SECRET],
+[WEB_LOGIN=on].
 """
 from http.server import BaseHTTPRequestHandler
 import hashlib
@@ -32,6 +37,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape
+from http.cookies import CookieError, SimpleCookie
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
 import psycopg
@@ -43,6 +49,7 @@ import _bot as bot  # noqa: E402
 import _botsetup as botsetup  # noqa: E402
 import _channels as channels  # noqa: E402
 import _leader as leader  # noqa: E402
+import _web as web  # noqa: E402
 
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 ADMIN_ID = os.getenv("BOT_ADMIN_ID", "").strip()
@@ -50,6 +57,7 @@ DB_URL = os.getenv("SUPABASE_DB_URL") or os.getenv("DATABASE_URL") or ""
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip()
 CRON_SECRET = os.getenv("CRON_SECRET", "").strip()     # Vercel sends it with its cron calls
+WEB_LOGIN = os.getenv("WEB_LOGIN", "").strip().lower() == "on"   # browser sign-in: the own server only
 DIGEST_MAX_AGE = 5                     # days: an older latest day is history, not news
 LEADER_WEEK_HOUR = 10                  # Tashkent: leaders' weekly text comes an hour after the day's card
 API = f"https://api.telegram.org/bot{BOT_TOKEN}"
@@ -140,6 +148,7 @@ def ensure_schema():
         q(bot.SCHEMA)
         channels.ensure(q)
         q(leader.SCHEMA)
+        q(web.SCHEMA)
         _SCHEMA_READY = True
 
 
@@ -150,9 +159,12 @@ def who(tg_user):
 
 
 def me_json(acc):
-    return {"login": acc["login"], "role": acc["role"], "is_admin": bool(acc.get("is_admin")),
-            "owner": bool(acc.get("owner")), "can_view": bool(acc.get("can_view")),
-            "real_role": acc.get("real_role") or acc["role"], "expires_at": acc.get("expires_at")}
+    out = {"login": acc["login"], "role": acc["role"], "is_admin": bool(acc.get("is_admin")),
+           "owner": bool(acc.get("owner")), "can_view": bool(acc.get("can_view")),
+           "real_role": acc.get("real_role") or acc["role"], "expires_at": acc.get("expires_at")}
+    if acc.get("owner") and WEB_LOGIN:                # whether the owner can sign in from a browser yet
+        out["web_password"] = web.owner_password_set(q)
+    return out
 
 
 # ------------------------------------------------------------------- telegram --
@@ -629,6 +641,21 @@ def welcome_after_login(user):
     send(user["id"], bot.activated_text(acc, lang, em), reply_markup=kb)
 
 
+def web_send_code(tg_id, code):
+    """The browser sign-in code, to the Telegram account the login is bound to."""
+    lang = bot.lang_of(q, {"id": tg_id})
+    text = escape(bot.tr(lang, "web_code", code="\0")).replace("\0", f"<code>{code}</code>")
+    return send(tg_id, f"{text}\n\n{escape(bot.tr(lang, 'web_code_note'))}")
+
+
+def web_notice(tg_id, agent):
+    """After a browser sign-in: when and from what, with a button that closes every browser session."""
+    lang = bot.lang_of(q, {"id": tg_id})
+    when = (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%d.%m.%Y %H:%M")
+    kb = {"inline_keyboard": [[bot.button(bot.tr(lang, "web_not_me"), style="danger", callback_data="web:off")]]}
+    send(tg_id, escape(bot.tr(lang, "web_signed_in", when=when, device=web.device(agent))), reply_markup=kb)
+
+
 def handle_callback(cq):
     data = cq.get("data", "")
     frm = cq["from"]
@@ -653,6 +680,10 @@ def handle_callback(cq):
             on = digest_on(frm["id"])
             return edit(chat_id, mid, bot.me_text(acc, on, code, em), me_kb(code, em, on, acc))
         return edit(chat_id, mid, f"{escape(bot.tr(code, 'lang_title'))}: {bot.LANG_NAMES[code]}")
+    if data == "web:off":                                # "Bu men emasman": one's own browser sessions
+        answer_cb(cq["id"])
+        web.end_all(q, frm["id"])
+        return edit(chat_id, mid, escape(bot.tr(bot.lang_of(q, frm), "web_ended")))
     state, acc = who(frm)
     lang = bot.lang_of(q, frm)
     if state != "ok":
@@ -1012,7 +1043,10 @@ def _password(body):
 ERROR_CODES = {"invalid": 401, "locked": 429, "too_many": 429, "blocked": 403, "expired": 403,
                "other_account": 403, "forbidden": 403, "not_found": 404, "no_request": 404,
                "no_account": 404, "exists": 409, "last_channel": 409, "not_channel": 404,
-               "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409}
+               "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409,
+               "not_bound": 409, "no_challenge": 404, "code_expired": 410, "bad_code": 401, "wait": 429,
+               "web_off": 404, "unauthorized": 401}
+WEB_ONLY_TELEGRAM = ("login", "logout", "request")    # binding a login needs Telegram itself
 
 
 def channel_info(handle):
@@ -1050,6 +1084,9 @@ def app_action(user, action, body):
         state, acc = who(user)
         if state != "ok":
             r = {"ok": False, "error": "forbidden"}
+        elif action == "web_password":                # the owner's browser password (they have no account)
+            r = (web.set_owner_password(q, body.get("password"), ADMIN_ID) if acc.get("owner")
+                 else {"ok": False, "error": "forbidden"})
         elif action == "view":                        # the owner's or an admin's view, from any view
             r = auth.set_view(q, acc, str(body.get("role") or ""))
             if r["ok"]:
@@ -1127,11 +1164,14 @@ def _jsonable(v):
 
 
 class handler(BaseHTTPRequestHandler):
-    def _json(self, code, obj):
+    def _json(self, code, obj, cookie=None):
         body = json.dumps(obj, ensure_ascii=False, default=_jsonable).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if cookie is not None:                     # "" clears it
+            self.send_header("Set-Cookie", f"{web.COOKIE}={cookie}; Path=/api; HttpOnly; Secure; "
+                                           f"SameSite=Strict; Max-Age={web.MAX_H * 3600 if cookie else 0}")
         self.end_headers()
         self.wfile.write(body)
 
@@ -1139,10 +1179,66 @@ class handler(BaseHTTPRequestHandler):
         user = verify_init_data(init)
         return user if user and "id" in user else None
 
+    # ---------------------------------------------------- browser sessions ---
+    def _cookie(self):
+        try:
+            jar = SimpleCookie(self.headers.get("Cookie") or "")
+        except CookieError:
+            return ""
+        return jar[web.COOKIE].value if web.COOKIE in jar else ""
+
+    def _ip(self):
+        """The visitor's address: Caddy puts it last in X-Forwarded-For (it drops what clients send)."""
+        fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[-1].strip()
+        return fwd or self.client_address[0]
+
+    def _web_ok(self):
+        """A browser call: sign-in is on, the custom header is there (another site cannot send it
+        without CORS, which this API never allows) and the Origin, if sent, is this host."""
+        if not WEB_LOGIN:
+            return False
+        origin = self.headers.get("Origin")
+        return not origin or urlparse(origin).netloc == self.headers.get("Host", "")
+
+    def _web_user(self):
+        ensure_schema()
+        tg_id = web.session_user(q, self._cookie(), ADMIN_ID)
+        return {"id": tg_id} if tg_id else None
+
+    def _web_step(self, step, body):
+        ip, agent = self._ip(), self.headers.get("User-Agent", "")
+        if step == "start":
+            r = web.start(q, body.get("login"), body.get("password"), ip, ADMIN_ID)
+            if r["ok"]:
+                if not web_send_code(r["telegram_id"], r["code"]):
+                    web.cancel(q, r["token"])
+                    r = {"ok": False, "error": "tg_unavailable"}
+                else:
+                    r = {"ok": True, "challenge": r["token"], "ttl": web.CODE_TTL_S,
+                         "resend_after": web.RESEND_AFTER_S}
+        elif step == "resend":
+            r = web.resend(q, body.get("challenge"))
+            if r["ok"]:
+                r = ({"ok": True, "ttl": web.CODE_TTL_S, "resend_after": web.RESEND_AFTER_S}
+                     if web_send_code(r["telegram_id"], r["code"]) else {"ok": False, "error": "tg_unavailable"})
+        elif step == "verify":
+            r = web.verify(q, body.get("challenge"), body.get("code"), ip, agent, ADMIN_ID)
+            if r["ok"]:
+                web_notice(r["telegram_id"], agent)
+                return self._json(200, {"ok": True}, cookie=r["session"])
+        elif step == "logout":
+            web.end(q, self._cookie())
+            return self._json(200, {"ok": True}, cookie="")
+        else:
+            r = {"ok": False, "error": "unknown_action"}
+        return self._json(200 if r.get("ok") else ERROR_CODES.get(r.get("error"), 400), r)
+
     def do_POST(self):
         init = self.headers.get("X-Telegram-Init-Data")
         if init is not None:                       # Mini App action
             return self._app_action(init)
+        if self.headers.get("X-ESM-Web") is not None:  # the same, from a browser session
+            return self._app_action(None)
         if WEBHOOK_SECRET and self.headers.get("X-Telegram-Bot-Api-Secret-Token") != WEBHOOK_SECRET:
             self.send_response(401); self.end_headers(); self.wfile.write(b"unauthorized"); return
         try:
@@ -1167,18 +1263,33 @@ class handler(BaseHTTPRequestHandler):
         if n > 16384:
             return self._json(413, {"ok": False, "error": "too_large"})
         raw = self.rfile.read(n) if n else b""     # read it before replying, or the client sees a reset
-        user = self._user(init)
-        if not user:
-            return self._json(401, {"ok": False, "error": "unauthorized"})
+        browser = init is None
+        if browser and not self._web_ok():
+            return self._json(404, {"ok": False, "error": "web_off"})
+        query = parse_qs(urlparse(self.path).query)
+        step = query.get("web", [""])[0]
+        user = None
+        if not (browser and step):
+            try:
+                user = self._web_user() if browser else self._user(init)
+            except Exception as e:
+                print("SESSION ERROR:", repr(e))
+                return self._json(500, {"ok": False, "error": "server"})
+            if not user:
+                return self._json(401, {"ok": False, "error": "unauthorized"})
         try:
             body = json.loads(raw or b"{}")
             if not isinstance(body, dict):
                 raise ValueError("body must be an object")
         except ValueError:
             return self._json(400, {"ok": False, "error": "bad_json"})
-        action = parse_qs(urlparse(self.path).query).get("action", [""])[0] or str(body.get("action", ""))
+        action = query.get("action", [""])[0] or str(body.get("action", ""))
         try:
             ensure_schema()
+            if browser and step:
+                return self._web_step(step, body)
+            if browser and action in WEB_ONLY_TELEGRAM:
+                return self._json(403, {"ok": False, "error": "forbidden"})
             code, out = app_action(user, action, body)
             return self._json(code, out)
         except Exception as e:
@@ -1197,12 +1308,21 @@ class handler(BaseHTTPRequestHandler):
                 print("health error:", repr(e))
                 return self._json(503, {"ok": False})
         init = self.headers.get("X-Telegram-Init-Data", "")
-        if not init:
+        browser = not init and self.headers.get("X-ESM-Web") is not None
+        if not init and not browser:
             self.send_response(200); self.end_headers()
             self.wfile.write(f"{bot.BRAND} bot is running.".encode())
             return
-        user = self._user(init)
+        if browser and not self._web_ok():
+            return self._json(404, {"error": "web_off"})
+        try:
+            user = self._web_user() if browser else self._user(init)
+        except Exception as e:
+            print("SESSION ERROR:", repr(e))
+            return self._json(500, {"error": "server"})
         if not user:
+            if browser:                              # no session: the sign-in form
+                return self._json(200, {"auth": "web_login"})
             return self._json(401, {"error": "unauthorized"})
         try:
             state, acc = who(user)
