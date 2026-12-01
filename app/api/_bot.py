@@ -109,14 +109,14 @@ T = {
         "cmd": {"today": "Kunlik xulosa", "week": "Haftalik xulosa", "topics": "Kun mavzulari",
                 "top": "Asosiy xabarlar", "app": "Dashboard", "me": "Hisobim", "lang": "Til", "help": "Yordam",
                 "setup": "Bot sozlamalari"},
-        "description": "O‘zbekiston iqtisodiy yangiliklarining kundalik monitoringi.\n\n"
-                       "Yetakchi Telegram kanallaridagi har bir xabar tahlil qilinadi va ikki ko‘rsatkichga "
+        "description": "📊 O‘zbekiston iqtisodiy yangiliklarining kundalik monitoringi.\n\n"
+                       "🔍 Yetakchi Telegram kanallaridagi har bir xabar tahlil qilinadi va ikki ko‘rsatkichga "
                        "jamlanadi:\n"
-                       "— E’tibor (EAI): yangiliklar oqimida iqtisodiyot ulushi\n"
-                       "— Kayfiyat (ESI): ijobiy va salbiy xabarlar balansi\n\n"
-                       "Har kuni ertalab qisqa xulosa, mavzular va eng ko‘p ko‘rilgan xabarlar. "
-                       "Batafsil tahlil ilovada.",
-        "short": "O‘zbekiston iqtisodiy yangiliklari: kundalik E’tibor (EAI) va Kayfiyat (ESI) indekslari",
+                       "🎯 E’tibor (EAI): yangiliklar oqimida iqtisodiyot ulushi\n"
+                       "📈 Kayfiyat (ESI): ijobiy va salbiy xabarlar balansi\n\n"
+                       "☀️ Har kuni ertalab qisqa xulosa, mavzular va eng ko‘p ko‘rilgan xabarlar.\n"
+                       "📱 Batafsil tahlil ilovada.",
+        "short": "📊 O‘zbekiston iqtisodiy yangiliklari: kundalik E’tibor (EAI) va Kayfiyat (ESI) indekslari",
     },
     "ru": {
         "brand_tag": "Индекс экономических новостей Узбекистана",
@@ -182,14 +182,14 @@ T = {
         "cmd": {"today": "Итоги дня", "week": "Итоги недели", "topics": "Темы дня", "top": "Главные новости",
                 "app": "Дашборд", "me": "Мой аккаунт", "lang": "Язык", "help": "Помощь",
                 "setup": "Настройка бота"},
-        "description": "Ежедневный мониторинг экономических новостей Узбекистана.\n\n"
-                       "Каждое сообщение ведущих Telegram-каналов анализируется и сводится к двум "
+        "description": "📊 Ежедневный мониторинг экономических новостей Узбекистана.\n\n"
+                       "🔍 Каждое сообщение ведущих Telegram-каналов анализируется и сводится к двум "
                        "показателям:\n"
-                       "— Внимание (EAI): доля экономики в новостном потоке\n"
-                       "— Настроение (ESI): баланс позитивных и негативных новостей\n\n"
-                       "Каждое утро краткие итоги, темы и самые просматриваемые новости. "
-                       "Подробный анализ в приложении.",
-        "short": "Экономические новости Узбекистана: ежедневные индексы Внимание (EAI) и Настроение (ESI)",
+                       "🎯 Внимание (EAI): доля экономики в новостном потоке\n"
+                       "📈 Настроение (ESI): баланс позитивных и негативных новостей\n\n"
+                       "☀️ Каждое утро краткие итоги, темы и самые просматриваемые новости.\n"
+                       "📱 Подробный анализ в приложении.",
+        "short": "📊 Экономические новости Узбекистана: ежедневные индексы Внимание (EAI) и Настроение (ESI)",
     },
     "en": {
         "brand_tag": "Uzbekistan economic news index",
@@ -255,14 +255,14 @@ T = {
         "cmd": {"today": "Daily summary", "week": "Weekly summary", "topics": "Topics of the day",
                 "top": "Top posts", "app": "Dashboard", "me": "My account", "lang": "Language", "help": "Help",
                 "setup": "Bot setup"},
-        "description": "Daily monitoring of Uzbekistan's economic news.\n\n"
-                       "Every post from leading Telegram channels is analysed and summed up in two "
+        "description": "📊 Daily monitoring of Uzbekistan's economic news.\n\n"
+                       "🔍 Every post from leading Telegram channels is analysed and summed up in two "
                        "indicators:\n"
-                       "— Attention (EAI): the economy's share of the news flow\n"
-                       "— Sentiment (ESI): the balance of positive and negative news\n\n"
-                       "Every morning: a short summary, topics and the most viewed news. "
-                       "Full analysis in the app.",
-        "short": "Uzbekistan's economic news: daily Attention (EAI) and Sentiment (ESI) indices",
+                       "🎯 Attention (EAI): the economy's share of the news flow\n"
+                       "📈 Sentiment (ESI): the balance of positive and negative news\n\n"
+                       "☀️ Every morning: a short summary, topics and the most viewed news.\n"
+                       "📱 Full analysis in the app.",
+        "short": "📊 Uzbekistan's economic news: daily Attention (EAI) and Sentiment (ESI) indices",
     },
 }
 COMMANDS = ("today", "week", "topics", "top", "app", "me", "lang", "help")
