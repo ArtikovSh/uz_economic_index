@@ -18,6 +18,10 @@ on:
         description: "Apply the hand corrections (corrections.py) and recount the days they touch (correct.py)"
         type: boolean
         default: false
+      resend_day:
+        description: "Send the latest day's card again to those who already got it (after a correction); runs alone"
+        type: boolean
+        default: false
       backfill_days:
         description: "Missed Tashkent days to collect first (YYYY-MM-DD..YYYY-MM-DD); empty = none"
         required: false
@@ -44,9 +48,16 @@ jobs:
         env:
           REBUILD: ${{ inputs.rebuild }}
           CORRECT: ${{ inputs.correct }}
+          RESEND: ${{ inputs.resend_day }}
           DAYS: ${{ inputs.backfill_days }}
         run: |
           DAYS=$(echo "$DAYS" | tr -d '[:space:]')
+          if [ "$RESEND" = true ]; then
+            if [ "$REBUILD" = true ] || [ "$CORRECT" = true ] || [ -n "$DAYS" ]; then
+              echo "::error::resend_day runs alone: first the correction, then this."; exit 1
+            fi
+            ssh root@"$HOST" 'bash /opt/uzei/current/deploy/resend_day.sh'; exit 0
+          fi
           if [ "$REBUILD" = true ] && [ "$CORRECT" = true ]; then
             echo "::error::Choose either rebuild or correct, not both."; exit 1
           elif [ "$REBUILD" = true ]; then
