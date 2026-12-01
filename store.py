@@ -85,22 +85,38 @@ def _month_path(month):
     return os.path.join(MESSAGES_DIR, f"{month}.csv")
 
 
-def write_ledger(df):
-    """The whole posts table, rewritten one file per month in date order (history, rebuild).
-    Months no longer present are removed, and so is the older single file."""
-    os.makedirs(MESSAGES_DIR, exist_ok=True)
+def _by_month(df):
+    """(month, rows) in date order, formatted the way the monthly files are written."""
     df = df[LEDGER_COLS].sort_values(["date", "channel", "message_id"], kind="stable")
     # tone is empty for posts outside the index; kept whole ("1", not "1.0") so a rewrite
     # of an unchanged month leaves its file unchanged
     df = df.assign(tone=pd.to_numeric(df["tone"], errors="coerce").astype("Int64"))
     months = df["date_local"].astype(str).str[:7]
-    for month, part in df.groupby(months, sort=True):
+    return months, df.groupby(months, sort=True)
+
+
+def write_ledger(df):
+    """The whole posts table, rewritten one file per month in date order (history, rebuild).
+    Months no longer present are removed, and so is the older single file."""
+    os.makedirs(MESSAGES_DIR, exist_ok=True)
+    months, parts = _by_month(df)
+    for month, part in parts:
         write_csv(part, _month_path(month))
     for f in _month_files():
         if os.path.basename(f)[:7] not in set(months):
             os.remove(f)
     if os.path.exists(MASTER_CSV):
         os.remove(MASTER_CSV)
+
+
+def write_months(df, months):
+    """Only the given months of the posts table rewritten (hand corrections); the other files
+    are not touched."""
+    os.makedirs(MESSAGES_DIR, exist_ok=True)
+    _, parts = _by_month(df)
+    for month, part in parts:
+        if month in months:
+            write_csv(part, _month_path(month))
 
 
 def append_ledger(ledger, rows):

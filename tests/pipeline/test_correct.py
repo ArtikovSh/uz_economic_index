@@ -102,3 +102,20 @@ def test_the_shipped_corrections_are_well_formed():
     assert len(keys) == len(set(keys))
     for c in CORRECTIONS:
         correct.check(c)
+
+
+def test_only_the_month_files_of_corrected_days_are_rewritten(tmp_path, monkeypatch):
+    import store
+    monkeypatch.setattr(store, "MESSAGES_DIR", str(tmp_path))
+    ledger, _ = tables()
+    ledger = pd.concat([ledger, ledger.iloc[[0]].assign(date_local="2026-10-31 10:00", message_id=9)])
+    store.write_ledger(ledger)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    fixed, days, _ = correct.apply_corrections(ledger, FIX)
+    (tmp_path / "2026-10.csv").write_bytes(b"untouched")
+    store.write_months(fixed, {d[:7] for d in days})
+    assert (tmp_path / "2026-10.csv").read_bytes() == b"untouched"
+    assert (tmp_path / "2026-11.csv").read_bytes() != before["2026-11.csv"]
+    partial = (tmp_path / "2026-11.csv").read_bytes()
+    store.write_ledger(fixed)                                        # the same table written whole
+    assert (tmp_path / "2026-11.csv").read_bytes() == partial         # byte for byte the same file

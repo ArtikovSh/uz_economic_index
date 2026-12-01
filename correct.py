@@ -4,7 +4,8 @@ days they touch: the day itself and every week, month, quarter and year row alre
 that contains it. Rows of other days are left exactly as they are, and so are the notes.
 
 Run by the workflow input `correct` (deploy/job.py correct), followed by `sync_to_db.py --indices`
-and `sheets_sync.py --full`. Running it again changes nothing.
+and `sheets_sync.py --full`. Running it again changes nothing. Only the monthly files of the corrected
+days are rewritten, and the Excel workbook is left to the next daily run, so the job takes seconds.
 """
 import sys
 
@@ -14,7 +15,7 @@ from config import INDICES_CSV
 from corrections import CORRECTIONS, FIELDS, MANUAL
 from indicator import index_row, ledger_rows, PERIOD_TYPES
 from prompts import CATEGORIES
-from store import INDEX_COLS, LEDGER_COLS, load_indices, load_ledger, load_pending, post_keys, write_csv, write_ledger
+from store import INDEX_COLS, load_indices, load_ledger, post_keys, write_csv, write_months
 
 FLAGS = ("is_economic", "is_ad", "is_digest", "is_foreign")
 
@@ -123,13 +124,9 @@ def main() -> int:
     print("\n".join(log) or "nothing to apply")
     new_indices, rows = recompute_rows(indices, fixed, days)
     print("\n".join(rows) or "no published index row contains a corrected day")
-    write_ledger(fixed[LEDGER_COLS])
-    write_csv(new_indices[INDEX_COLS], INDICES_CSV)
-    try:
-        from excel_exporter import export_results
-        export_results(new_indices, fixed, len(load_pending()))
-    except Exception as e:                                       # noqa: BLE001 - the tables are written
-        print(f"::warning::workbook not refreshed ({type(e).__name__})")
+    if days:
+        write_months(fixed, {d[:7] for d in days})
+        write_csv(new_indices[INDEX_COLS], INDICES_CSV)
     with open("correct_report.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(log + rows))
     return 0
