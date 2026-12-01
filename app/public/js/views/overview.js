@@ -10,7 +10,7 @@ export const netClass = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero');
 export function brandHeader() {
   return `
   <header class="hdr">
-    <div class="brand-sm">${logo(34)}<div><b>${esc(t('dash.title'))}</b><span>${esc(t('dash.sub'))}</span></div></div>
+    <div class="brand-sm">${logo(34)}<div><b>${esc(t('dash.title'))}</b></div></div>
     <div class="top-actions">
       <button class="icon-btn wide" id="lang" aria-label="${esc(t('langTitle'))}">${icon('globe', 16)}${esc(lang().toUpperCase())}</button>
       <button class="icon-btn" id="account" aria-label="${esc(t('dash.account'))}">${icon('user', 18)}</button>
