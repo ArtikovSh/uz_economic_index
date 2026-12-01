@@ -19,8 +19,8 @@ from excel_exporter import export_results
 from indicator import finalize_days, new_index_rows
 from llm_classifier import label_pending
 from scraper import target_day_range, collected_channels, run_scraper, SessionError
-from store import (RAW_COLS, INDEX_COLS, load_ledger, load_pending, load_indices,
-                   save_pending, add_to_pending, append_rows, append_ledger)
+from store import (RAW_COLS, INDEX_COLS, load_ledger, load_pending, load_indices, load_checked,
+                   save_pending, add_to_pending, append_rows, append_ledger, add_checked)
 
 PROBLEMS_FILE = "run_problems.txt"     # read by the workflow's alert step
 
@@ -46,6 +46,7 @@ def main() -> int:
             new, failures = asyncio.run(run_scraper(todo, start_utc, end_utc))
             pending = add_to_pending(pending, ledger, new)
             save_pending(pending)
+            add_checked(target, [ch for ch in todo if ch not in failures])
             problems += [f"{ch}: {err}" for ch, err in failures.items()]
         except SessionError as e:
             problems.append(f"Telegram: {e}")
@@ -63,7 +64,7 @@ def main() -> int:
                         + ("; ".join(status["warnings"]) or "no reason given")[:400])
 
     print("--- STEP 3: Finalise days and append to the posts table ---")
-    rows, pending, days = finalize_days(pending, ledger, target, channels)
+    rows, pending, days = finalize_days(pending, ledger, target, channels, load_checked())
     ledger = append_ledger(ledger, rows)                            # ledger first, then pending
     save_pending(pending)
     print(f"  finalised {len(days)} day(s): {', '.join(map(str, days)) or '-'} | "

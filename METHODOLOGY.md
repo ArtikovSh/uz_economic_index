@@ -202,7 +202,9 @@ Har bir belgi uni bergan modelni (`label_model`) va versiyasini (`label_version`
 **Qatorlar qachon qo'shiladi:**
 - **Kun yakunlanadi**, qachonki uning barcha postlari belgilangan bo'lsa **va** barcha
   kanallar yig'ilgan bo'lsa (yoki quvur keyingi kunga o'tgan bo'lsa — unda kun
-  "yig'ilmagan kanal" izohi bilan yopiladi).
+  "yig'ilmagan kanal" izohi bilan yopiladi). Xatosiz tekshirilgan, lekin o'sha kuni post
+  bermagan kanal ham yig'ilgan hisoblanadi (`data/checked.csv`), shuning uchun kam post beradigan
+  kanal kunni ushlab turmaydi; yig'ishda xato bergan kanal esa kunni kutdiradi.
 - Yakunlangan kunning postlari "Xabarlar"ga, kun qatori esa "Indekslar"ga qo'shiladi.
 - Kunlar faqat sana tartibida yakunlanadi: oldingi kun ochiq turgan bo'lsa, keyingisi kutadi.
 - **Hafta, oy, chorak va yil qatori** davrning oxirgi kuni yakunlanganda qo'shiladi

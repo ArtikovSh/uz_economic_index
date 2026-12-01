@@ -272,3 +272,15 @@ def test_new_index_rows_empty_ledger_has_index_columns():
     rows = new_index_rows(empty_ledger(), empty_indices(), empty_pending(), date(2026, 10, 1), ["@a"])
     assert rows.empty
     assert list(rows.columns) == INDEX_COLS
+
+
+def test_finalize_days_a_checked_channel_without_posts_does_not_hold_the_day():
+    pending = pending_rows({"date": "2026-10-02 08:00:00", "channel": "@a"},
+                           {"date": "2026-10-03 08:00:00", "channel": "@a"})
+    checked = {"2026-10-02": {"@b"}, "2026-10-03": {"@b"}}        # @b fetched, posted nothing
+    rows, remaining, days = finalize_days(pending, empty_ledger(), date(2026, 10, 2), ["@a", "@b"], checked)
+    assert days == [date(2026, 10, 2), date(2026, 10, 3)] and remaining.empty
+    # a channel that failed is not in `checked`: the target day still waits for it
+    rows, remaining, days = finalize_days(pending, empty_ledger(), date(2026, 10, 2), ["@a", "@b"],
+                                          {"2026-10-03": {"@b"}})
+    assert days == [] and len(remaining) == 2

@@ -16,7 +16,7 @@ import os
 
 import pandas as pd
 
-from config import MASTER_CSV, MESSAGES_DIR, INDICES_CSV, PENDING_CSV
+from config import CHECKED_CSV, MASTER_CSV, MESSAGES_DIR, INDICES_CSV, PENDING_CSV
 
 RAW_COLS = ["channel", "message_id", "date", "views", "forwards", "raw_text", "scraped_at"]
 LABEL_COLS = ["is_economic", "primary_topic", "topics", "headline", "sentiment",
@@ -138,6 +138,31 @@ def load_pending():
 
 def load_indices():
     return _read(INDICES_CSV, INDEX_COLS)
+
+
+CHECKED_KEEP_DAYS = 60                                     # older days are long final
+
+
+def load_checked():
+    """{"YYYY-MM-DD": {channel, ...}}: the channels whose Tashkent day was fetched without an
+    error, posts or not. A channel that posted nothing that day still counts as collected."""
+    df = _read(CHECKED_CSV, ["day", "channel"])
+    out = {}
+    for day, ch in zip(df["day"].astype(str), df["channel"].astype(str)):
+        out.setdefault(day, set()).add(ch)
+    return out
+
+
+def add_checked(day, channels):
+    """Record that `channels` were fetched for `day` without an error."""
+    channels = sorted(set(channels))
+    if not channels:
+        return
+    old = _read(CHECKED_CSV, ["day", "channel"])
+    new = pd.DataFrame({"day": str(day), "channel": channels})
+    df = pd.concat([old.astype(str), new], ignore_index=True).drop_duplicates()
+    cutoff = (pd.Timestamp(str(day)) - pd.Timedelta(days=CHECKED_KEEP_DAYS)).strftime("%Y-%m-%d")
+    write_csv(df[df["day"] >= cutoff].sort_values(["day", "channel"]), CHECKED_CSV)
 
 
 def save_pending(df):

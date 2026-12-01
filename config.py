@@ -41,6 +41,7 @@ MESSAGES_DIR = os.path.join(DATA_DIR, "messages")      # "Xabarlar": every final
 MASTER_CSV = os.path.join(DATA_DIR, "messages.csv")    # the single-file layout before monthly files
 INDICES_CSV = os.path.join(DATA_DIR, "indices.csv")    # "Indekslar": day/week/month/quarter/year rows
 PENDING_CSV = os.path.join(DATA_DIR, "pending.csv")    # posts whose day is not final yet
+CHECKED_CSV = os.path.join(DATA_DIR, "checked.csv")    # (day, channel) fetched without error, even with no posts
 
 # =============================================================================
 # LLM classifier (OpenAI). Every post is labelled once.

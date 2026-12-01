@@ -18,7 +18,7 @@ import pandas as pd
 
 from channel_list import active_channels
 from scraper import TASHKENT, SessionError, collected_channels, run_scraper
-from store import RAW_COLS, add_to_pending, load_ledger, load_pending, save_pending
+from store import RAW_COLS, add_checked, add_to_pending, load_ledger, load_pending, save_pending
 
 
 def days_in(spec):
@@ -57,6 +57,8 @@ def main(spec):
             return 1
         pending = add_to_pending(pending, ledger, new)
         save_pending(pending)
+        if end <= datetime.now(timezone.utc):              # a day not over yet may still get posts
+            add_checked(day, [ch for ch in todo if ch not in failures])
         failed += [f"{day} {ch}: {err}" for ch, err in failures.items()]
     for p in refused + failed:
         print(f"::warning::{p}")

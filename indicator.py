@@ -12,6 +12,7 @@ For any period (day, week, month, quarter, year), over ALL channels together:
 Posts the channel itself marks as advertising count as ads whatever the model said.
 
 A day is FINAL when all its posts are labelled and either every channel was collected
+(a channel fetched without an error that posted nothing counts, see store.load_checked)
 or the pipeline has moved on to a later day. Final days are appended to the posts
 table in date order (oldest first, never skipping an earlier open day); a period's
 index row is appended once its last day is final, or once no more data can arrive.
@@ -74,8 +75,11 @@ def ledger_rows(df):
 
 
 # ------------------------------------------------------------ finalising -----
-def finalize_days(pending, ledger, target_day, channels):
+def finalize_days(pending, ledger, target_day, channels, checked=None):
     """Move final days from pending to the posts table, oldest first.
+
+    `checked`: {day: channels fetched without an error} - a channel that posted nothing that day
+    counts as collected, so the day does not wait for it; a channel that failed is not in it.
 
     Returns (new_ledger_rows, remaining_pending, finalized_days)."""
     if pending.empty:
@@ -89,7 +93,8 @@ def finalize_days(pending, ledger, target_day, channels):
         if not labelled[in_day].all():
             break                                   # FIFO: a later day never jumps the queue
         have = set(pending.loc[in_day, "channel"]) | set(
-            ledger.loc[ledger["date_local"].astype(str).str[:10] == str(day), "channel"])
+            ledger.loc[ledger["date_local"].astype(str).str[:10] == str(day), "channel"]) | \
+            (checked or {}).get(str(day), set())
         if day >= target_day and not set(channels) <= have:
             break                                   # today's day still waits for a channel
         final.append(day)

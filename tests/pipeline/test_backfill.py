@@ -26,7 +26,7 @@ def test_collects_only_missing_days_and_channels(monkeypatch):
     ledger = pd.DataFrame([{**raw("@a", 1, "2026-09-26 10:00:00"), "date_local": "2026-09-26 15:00"}],
                           columns=LEDGER_COLS)
     pending = pd.DataFrame([raw("@a", 2, "2026-09-28 05:00:00")], columns=PENDING_COLS)   # @a has 28 Sep
-    calls, saved = [], []
+    calls, saved, checked = [], [], []
 
     async def scraper(channels, start, end):
         calls.append((end.date().isoformat(), tuple(channels)))         # end = next Tashkent midnight
@@ -38,8 +38,27 @@ def test_collects_only_missing_days_and_channels(monkeypatch):
     monkeypatch.setattr(backfill, "load_pending", lambda: pending)
     monkeypatch.setattr(backfill, "save_pending", lambda df: saved.append(len(df)))
     monkeypatch.setattr(backfill, "run_scraper", scraper)
+    monkeypatch.setattr(backfill, "add_checked", lambda day, chs: checked.append((str(day), tuple(chs))))
 
     code = backfill.main("2026-09-25..2026-09-29")       # 25, 26: final; 28: only @b missing
     assert calls == [("2026-09-27", ("@a", "@b")), ("2026-09-28", ("@b",)), ("2026-09-29", ("@a", "@b"))]
     assert saved == [3, 4, 6]
     assert code == 1                                       # a channel failed on 28 Sep -> alert
+    # channels fetched without an error count as collected even with no posts; @b failed on 28 Sep
+    assert checked == [("2026-09-27", ("@a", "@b")), ("2026-09-28", ()), ("2026-09-29", ("@a", "@b"))]
+
+
+def test_a_day_not_over_yet_is_not_marked_checked(monkeypatch):
+    checked = []
+
+    async def scraper(channels, start, end):
+        return pd.DataFrame(columns=RAW_COLS), {}
+
+    monkeypatch.setattr(backfill, "active_channels", lambda: ["@a"])
+    monkeypatch.setattr(backfill, "load_ledger", lambda: pd.DataFrame(columns=LEDGER_COLS))
+    monkeypatch.setattr(backfill, "load_pending", lambda: pd.DataFrame(columns=PENDING_COLS))
+    monkeypatch.setattr(backfill, "save_pending", lambda df: None)
+    monkeypatch.setattr(backfill, "run_scraper", scraper)
+    monkeypatch.setattr(backfill, "add_checked", lambda day, chs: checked.append(str(day)))
+    backfill.main("2099-01-01")
+    assert checked == []
