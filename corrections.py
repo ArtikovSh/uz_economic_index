@@ -21,6 +21,12 @@ _ILLEGAL_WORK = ("Xorijliklarning noqonuniy mehnatiga jarima va deportatsiya: qo
                  "chora, mahalliy mehnat bozorini himoya qiladi -> ijobiy (egasining qarori, 2026-11-30). "
                  "Model 'jarima/cheklov oshsa salbiy' qoidasini qo'llagan.")
 
+_GAMBLING_ENFORCEMENT = ("Noqonuniy qimor va bukmekerlik reklamasiga qarshi chora (saytlar bloklandi, "
+                         "javobgarlikka tortish): huquqbuzarlikka qarshi chora, bozor qoidasi emas -> iqtisodiy "
+                         "emas, fevraldagi bloggerlar haqidagi xabar kabi (egasining qarori, 2026-12-02). Soha "
+                         "litsenziyalari va qoidalari iqtisodiy bo'lib qoladi.")
+_NOT_ECONOMIC = {"is_economic": False, "primary_topic": "non_economic", "sentiment": 0.0}
+
 CORRECTIONS = [
     {"channel": "@uzdaily", "message_id": 89019, "version": "v10",
      "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
@@ -45,4 +51,15 @@ CORRECTIONS = [
      "set": {"sentiment": 0.4}, "reason": _ILLEGAL_WORK},
     {"channel": "@uzbekistanofficial", "message_id": 123742, "version": "v10",
      "set": {"sentiment": 0.4, "primary_topic": "labour_income"}, "reason": _ILLEGAL_WORK},
+    # illegal gambling ads: enforcement, not the sector's rules (5 Nov, 1 Dec)
+    {"channel": "@daryouz_dunyo_yangilillar_uz", "message_id": 152130, "version": "v10",
+     "set": _NOT_ECONOMIC, "reason": _GAMBLING_ENFORCEMENT},
+    {"channel": "@oper_uz", "message_id": 132456, "version": "v10",
+     "set": _NOT_ECONOMIC, "reason": _GAMBLING_ENFORCEMENT},
+    {"channel": "@qoraxabar", "message_id": 176761, "version": "v10",
+     "set": _NOT_ECONOMIC, "reason": _GAMBLING_ENFORCEMENT},
+    {"channel": "@xushnudbek", "message_id": 35318, "version": "v10",
+     "set": _NOT_ECONOMIC, "reason": _GAMBLING_ENFORCEMENT},
+    {"channel": "@daryo", "message_id": 139738, "version": "v10",
+     "set": _NOT_ECONOMIC, "reason": _GAMBLING_ENFORCEMENT},
 ]
