@@ -247,7 +247,7 @@ yoziladi, to'xtab qolgan ish qayta ishga tushirilganda davom etadi.
 - `history`, `uz-economic-index` (qo'lda, `rebuild` / o'tkazib yuborilgan kunlar) va `check`
   workflow'lari faqat serverga buyruq beradi (`deploy/job_start.sh`) va bir daqiqada tugaydi.
   Bot boshlanish va yakun haqida xabar beradi. Bir vaqtda bitta ish: band bo'lsa server shuni aytadi.
-- Kundalik yig'ish — serverdagi taymer (`deploy/uzei-daily.timer`, 00:05 va 02:05 Toshkent).
+- Kundalik yig'ish — serverdagi taymer (`deploy/uzei-daily.timer`, 05:00 va 07:00 Toshkent).
   `DAILY_COLLECTION` = `on` bo'lsa yoqiladi; o'zgaruvchini o'zgartirgach `server` workflow'ini bir marta yurgizing.
 - Kalitlar (Telegram sessiyasi, OpenAI, Google) GitHub secrets'dan `server` workflow'i orqali
   `/etc/uzei/pipeline` ga yuboriladi; ularni GitHub'da o'zgartiring.

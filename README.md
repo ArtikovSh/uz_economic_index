@@ -13,12 +13,12 @@ oy, chorak va yil uchun formula bir xil.
 
 ## Jarayon
 
-1. **Yig'ish** — har kuni Toshkent vaqti bilan 00:05 da 2 kun oldingi to'liq kun
-   yig'iladi (6-oktabr 00:05 → 4-oktabr postlari). Har post **bir marta** o'lchanadi.
-   02:05 dagi zaxira run faqat birinchi run yig'a olmagan kanallarni yig'adi.
-   Yig'ilmay qolgan kunlar avtomatik to'ldirilmaydi: ularni qo'lda yig'ish uchun workflow'ni
-   `backfill_days` (masalan `2026-09-28..2026-10-03`) bilan ishga tushiring. Ko'rishlar va forward'lar indeksda
-   ishlatilmaydi, lekin yig'ib boriladi.
+1. **Yig'ish** — har kuni Toshkent vaqti bilan 05:00 da kechagi to'liq kun yig'iladi
+   (2-dekabr 05:00 → 1-dekabr postlari). Shu run undan oldingi kun postlarining ko'rishlari va
+   forward'larini yangilaydi; topilmagan post eski sonini saqlaydi. 07:00 dagi zaxira run faqat
+   birinchi run yig'a olmagan kanallarni yig'adi. Tushib qolgan kunlar (ko'pi bilan 31 kun)
+   keyingi run'da avtomatik to'ldiriladi; qo'lda yig'ish uchun workflow'da `backfill_days`
+   (masalan `2026-09-28..2026-10-03`). Ko'rishlar va forward'lar indeksda ishlatilmaydi.
 2. **Tasniflash** — har post **OpenAI** bilan bir marta belgilanadi: reklamami, dayjestmi,
    iqtisodiymi, xorijiymi, mavzu va sentiment. Prompt qoidalari `METHODOLOGY.md` ning
    3-bo'limida yozilgan. Zaxira klassifikator yo'q: belgilanmay qolgan post keyingi run'da
@@ -84,7 +84,7 @@ Model bo'sh qoldirilsa, avtomatik tanlanadi va keyin o'sha model saqlanib qoladi
 post yuboriladi (`LLM_BATCH_SIZE`).
 
 **Workflow'lar:**
-- `uz-economic-index` — kunlik (00:05 va 02:05 Toshkent, serverdagi taymer) + qo'lda. Hamma ish o'z serverda bajariladi
+- `uz-economic-index` — kunlik (05:00 va 07:00 Toshkent, serverdagi taymer) + qo'lda. Hamma ish o'z serverda bajariladi
   (`deploy/job.py`, docs/DEPLOYMENT.md). Barcha davrlar
   (kun, hafta, oy, chorak, yil) shu run'da yopiladi. Qo'lda ishga tushirishda `rebuild`
   belgilansa, yig'ish o'rniga eski versiya bilan belgilangan postlar joriy qoidalar bilan qayta

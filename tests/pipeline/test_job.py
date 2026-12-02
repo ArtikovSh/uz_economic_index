@@ -162,7 +162,7 @@ def test_a_busy_server_starts_nothing(jobs, monkeypatch):
     def busy():
         raise job.Busy("history 2026-08")
     monkeypatch.setattr(job, "take_lock", busy)
-    assert job.main(["daily", "--scheduled"]) == 0 and sent == []        # the 02:05 run tries again
+    assert job.main(["daily", "--scheduled"]) == 0 and sent == []        # the 07:00 run tries again
     assert job.main(["history", "2026-09"]) == 3
     assert calls == [] and "boshqa ish bajarilmoqda" in sent[0]
 

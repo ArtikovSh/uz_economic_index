@@ -234,7 +234,7 @@ def main(argv):
     except Busy as e:
         print(f"job {kind}: busy ({e})")
         if "--scheduled" in flags:
-            return 0                                     # the 02:05 run tries again
+            return 0                                     # the 07:00 run tries again
         send(env, f"Serverda boshqa ish bajarilmoqda, {kind} boshlanmadi. Tugagach qayta ishga tushiring.")
         return 3
     started = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

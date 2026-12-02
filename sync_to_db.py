@@ -3,7 +3,8 @@ Push the pipeline's tables to the Supabase (Postgres) database, so the bot and t
 Mini App can serve them. Run after the daily pipeline.
 
   * messages / labels – posts of the posts table not yet in the DB (or labelled
-                        differently there); labels carry the FINAL flags (ad marker incl.)
+                        differently there, or with other views/forwards: the daily run
+                        refreshes the day before yesterday); labels carry the FINAL flags
   * indices           – the indices table (created here if missing)
 
 `--indices` (history.py adds months): the indices table is replaced, since every period may
@@ -75,12 +76,14 @@ def sync_posts(conn, ledger):
         print("  messages/labels: nothing to sync")
         return
     with conn.cursor() as cur:
-        cur.execute("select channel, message_id, label_version from labels")
-        db = {(c, int(m)): v for c, m, v in cur.fetchall()}
+        cur.execute("""select l.channel, l.message_id, l.label_version, m.views, m.forwards
+                       from labels l join messages m using (channel, message_id)""")
+        db = {(c, int(mid)): (v, vw, fw) for c, mid, v, vw, fw in cur.fetchall()}
     keys = list(zip(ledger["channel"].astype(str), ledger["message_id"].astype(int)))
     # a hand-corrected post keeps its label version, so it is written on every sync (a few rows)
     manual = ledger["label_model"].astype(str).str.endswith(MANUAL).to_numpy()
-    newer = pd.Series([db.get(k) != v for k, v in zip(keys, ledger["label_version"].astype(str))]).to_numpy()
+    mine = zip(keys, ledger["label_version"].astype(str), ledger["views"], ledger["forwards"])
+    newer = pd.Series([db.get(k) != (v, int(vw), int(fw)) for k, v, vw, fw in mine]).to_numpy()
     todo = ledger[newer | manual]
     if todo.empty:
         print("  messages/labels: up to date")

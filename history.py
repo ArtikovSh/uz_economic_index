@@ -10,7 +10,7 @@ recomputed. Workflow: history.yml.
 Months can come in any order (earlier years later): the posts table is kept in date order and
 the indices are computed from it again. Days a channel already has are not collected again,
 so a month can be run twice (e.g. the current month later, to collect its remaining days).
-Days after the Tashkent day before yesterday are not collected yet. When labelling does not
+Days up to yesterday (Tashkent) are collected; today is not over yet. When labelling does not
 finish in one run, the collected posts wait in pending.csv and the next run carries on.
 
 Nothing here fails the run for an ordinary reason (a channel without posts, unfinished

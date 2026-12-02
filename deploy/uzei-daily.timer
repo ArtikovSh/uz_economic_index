@@ -1,11 +1,12 @@
-# 00:05 Tashkent collects the day before yesterday; 02:05 is the backup run, which only collects
-# channels the first run missed and continues unfinished labelling. No catch-up after downtime.
+# 05:00 Tashkent collects yesterday (and days a run missed) and refreshes the views of the day
+# before; 07:00 is the backup run, which only collects channels the first run missed and continues
+# unfinished labelling. Both finish well before the 09:00 morning summary.
 [Unit]
-Description=Sentiment Monitor daily collection, 00:05 and 02:05 Tashkent
+Description=Sentiment Monitor daily collection, 05:00 and 07:00 Tashkent
 
 [Timer]
-OnCalendar=*-*-* 19:05:00 UTC
-OnCalendar=*-*-* 21:05:00 UTC
+OnCalendar=*-*-* 00:00:00 UTC
+OnCalendar=*-*-* 02:00:00 UTC
 Persistent=false
 
 [Install]

@@ -40,19 +40,25 @@ soni bo'yicha hisoblanadi, kunlik qiymatlarning o'rtachasi emas.
   (`channels` jadvali); qo'shilgan yoki to'xtatilgan kanal keyingi kunlik yig'imdan
   kuchga kiradi, yakunlangan kunlar o'zgarmaydi. Baza ishlamasa `config.CHANNELS`
   zaxira ro'yxati ishlatiladi.
-- **Bir kun — bir run:** run har kuni Toshkent vaqti bilan **00:05** da boshlanadi va
-  **2 kun oldingi** to'liq kunni yig'adi. Masalan, 6-oktabr 00:05 dagi run 4-oktabr
-  postlarini (00:00:00–23:59:59) yig'adi. Shu sababli kunning oxirgi posti yig'ish
-  paytida kamida 24 soatlik bo'ladi.
-- **Har post bir marta o'lchanadi:** ko'rishlar, forward'lar va o'lchov vaqti
-  (`scraped_at`) yig'ilganda saqlanadi va keyin yangilanmaydi. Ular indeks hisobida
-  ishlatilmaydi, lekin kelajakdagi tahlil uchun yig'ib boriladi.
-- **Zaxira run (02:05)** faqat birinchi run yig'a olmagan kanallarni yig'adi.
-- **Yig'ilmagan kunlar avtomatik to'ldirilmaydi.** Ular davr qatorlarida `kunlar`
-  ustunida ko'rinadi, masalan 26/30. Davr hali yopilmagan bo'lsa, bunday kunni
-  `backfill.py` bilan qo'lda yig'ish mumkin (workflow'da `backfill_days`). Indeks postlar
-  sonidan hisoblanadi, shuning uchun kech yig'ish uni o'zgartirmaydi; faqat saqlangan
-  ko'rishlar soni kattaroq bo'ladi. 2026-09-28..2026-10-03 shu yo'l bilan yig'ilgan.
+- **Bir kun — bir run:** run har kuni Toshkent vaqti bilan **05:00** da boshlanadi va
+  **kechagi** to'liq kunni yig'adi. Masalan, 2-dekabr 05:00 dagi run 1-dekabr
+  postlarini (00:00:00–23:59:59) yig'adi. Ertalab 09:00 dagi xulosa shu kun bo'yicha keladi.
+  (2026-12-02 gacha run 00:05 da 2 kun oldingi kunni yig'ardi.)
+- **Ko'rishlar ikki marta o'lchanadi:** post yig'ilganda va ertasi kungi run'da yana bir
+  marta. 2-dekabr 05:00 dagi run 30-noyabr postlarini qayta o'qiydi va ularning ko'rishlari
+  va forward'larini yangilaydi: kecha joylangan post 05:00 da hali bir necha soatlik
+  bo'ladi, bir kundan keyin esa uning ko'rishlari yakuniy darajaga ancha yaqin. Post topilmasa
+  (o'chirilgan bo'lsa), eski son qoladi; son hech qachon kamaymaydi. Postning matni va
+  belgilari o'zgarmaydi. Ko'rishlar indeks hisobida ishlatilmaydi, shuning uchun indeks ham
+  o'zgarmaydi; ular faqat "eng ko'p ko'rilgan" tartibi va Xabarlar jadvali uchun kerak.
+  `scraped_at` birinchi o'lchov vaqti bo'lib qoladi.
+- **Zaxira run (07:00)** faqat birinchi run yig'a olmagan kanallarni yig'adi.
+- **Tushib qolgan kunlar avtomatik to'ldiriladi.** Server ishlamay qolsa yoki run
+  muvaffaqiyatsiz bo'lsa, keyingi run kechagi kundan oldin oxirgi yakunlangan kundan keyingi
+  kunlarni tekshiradi va yig'ilmagan kanal-kunlarni yig'adi, ko'pi bilan 31 kun orqaga.
+  Kunlar sana tartibida yakunlanadi, shuning uchun bo'shliq qolmaydi. Undan eski kunlar
+  `history` workflow'i bilan yig'iladi. Indeks postlar sonidan hisoblanadi, shuning uchun
+  kech yig'ish uni o'zgartirmaydi. Qo'lda yig'ish ham mumkin (workflow'da `backfill_days`).
 - Telegram sessiyasi yig'ishdan oldin tekshiriladi. Biror muammo bo'lsa, bot
   administratorga xabar yuboradi.
 

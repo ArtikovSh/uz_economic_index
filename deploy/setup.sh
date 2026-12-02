@@ -177,7 +177,7 @@ systemctl start uzei-backup.timer uzei-digest.timer
 # the daily collection follows the repository variable DAILY_COLLECTION (passed in as DAILY)
 if [ "${DAILY:-}" = on ]; then
   systemctl enable --now uzei-daily.timer >/dev/null 2>&1
-  note "Daily collection is on (00:05 and 02:05 Tashkent)"
+  note "Daily collection is on (05:00 and 07:00 Tashkent)"
 else
   systemctl disable --now uzei-daily.timer >/dev/null 2>&1 || true
   note "Daily collection is off (repository variable DAILY_COLLECTION is not 'on')"

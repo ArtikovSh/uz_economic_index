@@ -10,7 +10,8 @@ Storage: two append-only tables plus a small staging file.
   data/pending.csv  – posts already collected whose day is not final yet (waiting for
                       a label or a missing channel). Usually empty after a run.
 
-Each post is measured once: if it is collected again, the first measurement wins.
+A post collected again is not added twice: the first row stays. Only its views and forwards
+are updated once, the next day (catchup.py), so the newest counts are kept.
 """
 import os
 

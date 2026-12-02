@@ -1,7 +1,7 @@
 name: uz-economic-index
 
 # The daily run by hand, on the own server (deploy/job.py daily / rebuild). The scheduled daily
-# collection itself is a timer on the server now (deploy/uzei-daily.timer, 00:05 and 02:05
+# collection itself is a timer on the server now (deploy/uzei-daily.timer, 05:00 and 07:00
 # Tashkent), on only when the repository variable DAILY_COLLECTION is "on" — after changing the
 # variable, run the server workflow once to apply it.
 # This run only starts the job and ends within a minute; the bot reports when it ends, and the

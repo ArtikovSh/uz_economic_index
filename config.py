@@ -22,10 +22,10 @@ CHANNELS = [
 
 # --- Scrape window ---------------------------------------------------------
 # Each run collects ONE full Tashkent calendar day: SCRAPE_DAYS_BACK days before
-# "today" in Tashkent. The workflow starts right after Tashkent midnight, so the
-# last post of the target day has been public for >= 24h when its views/forwards
-# are measured. Each post is measured once (the first measurement is kept).
-SCRAPE_DAYS_BACK = int(os.getenv("SCRAPE_DAYS_BACK", "2"))
+# "today" in Tashkent, i.e. yesterday (the server timer starts it at 05:00). The next
+# run fetches that day again for its views and forwards (catchup.py): a post keeps its
+# labels, only the counts get newer. Days a run missed are collected first.
+SCRAPE_DAYS_BACK = int(os.getenv("SCRAPE_DAYS_BACK", "1"))
 TZ_OFFSET_HOURS = int(os.getenv("TZ_OFFSET_HOURS", "5"))          # Tashkent = UTC+5
 
 # =============================================================================

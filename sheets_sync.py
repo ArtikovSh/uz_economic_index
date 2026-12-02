@@ -1,6 +1,7 @@
 """Mirror readable report tables to Google Sheets; --full rebuilds every managed tab.
 
-Normal runs append missing keys. Changed headers also trigger a rebuild. Credentials
+Normal runs append missing keys, and in "Xabarlar" bring the views and forwards of recent posts
+up to date (the daily run refreshes the day before yesterday). Changed headers trigger a rebuild. Credentials
 are GOOGLE_SERVICE_ACCOUNT_JSON and GSHEET_ID; missing credentials make this a no-op.
 """
 import argparse
@@ -100,6 +101,30 @@ def _format_requests(ws, header, row_count, index, old_rules):
     return requests
 
 
+COUNT_COLS, COUNT_DAYS = ("Ko'rishlar", "Forwardlar"), 7    # "Xabarlar": counts of the last week
+
+
+def _changed_counts(ws, header, rows):
+    """[(row number, [views, forwards])] of posts from the last week whose counts differ in the tab.
+    Only the counts and the link columns are read (the post text would make it a large read)."""
+    from gspread.utils import rowcol_to_a1
+
+    day, views, link = header.index("Sana"), header.index(COUNT_COLS[0]), header.index("Havola")
+    since = (datetime.now(timezone(timedelta(hours=TZ_OFFSET_HOURS))) - timedelta(days=COUNT_DAYS)).strftime("%Y-%m-%d")
+    want = {str(r[link]): [r[views], r[views + 1]] for r in rows if str(r[day]) >= since}
+    if not want:
+        return []
+    got = _call(ws.get, f"{rowcol_to_a1(2, views + 1)}:{rowcol_to_a1(1, link + 1)[:-1]}",
+                value_render_option="UNFORMATTED_VALUE")
+    out = []
+    for n, row in enumerate(got, start=2):
+        cells = [str(row[i]) if i < len(row) else "" for i in range(link - views + 1)]
+        key = cells[-1]
+        if key in want and cells[:2] != ["" if v is None else str(v) for v in want[key]]:
+            out.append((n, want[key]))
+    return out
+
+
 def sync_tables(sh, tables, full=False):
     """Read keys once per tab, batch formatting, then write at most CHUNK rows at a time."""
     existing = {ws.title: ws for ws in _call(sh.worksheets)}
@@ -122,19 +147,26 @@ def sync_tables(sh, tables, full=False):
             new = _missing(ws, rows, [header.index(key) + 1 for key in KEYS[title]])
             row_count = max(ws.row_count, len(rows) + 1) + len(new)
         requests.extend(_format_requests(ws, header, row_count, index, rule_counts.get(ws.id, 0)))
-        plans.append((ws, header, new, rebuild, created))
+        counts = _changed_counts(ws, header, rows) if title == "Xabarlar" and not rebuild else []
+        plans.append((ws, header, new, rebuild, created, counts))
     # New tabs exist before deletion, so migration also works when only legacy tabs exist.
     requests.extend({"deleteSheet": {"sheetId": existing[title].id}}
                     for title in LEGACY_TABS if title in existing)
     _call(sh.batch_update, {"requests": requests}, idempotent=False)
-    for ws, header, new, rebuild, created in plans:
+    for ws, header, new, rebuild, created, counts in plans:
         if rebuild:
             if not created:
                 _call(ws.clear)
             _call(ws.update, [header], range_name="A1", value_input_option="RAW")
         for i in range(0, len(new), CHUNK):
             _call(ws.append_rows, new[i:i + CHUNK], value_input_option="RAW", idempotent=False)
-        print(f"  {ws.title}: +{len(new)} rows" + (" (rebuilt)" if rebuild else ""))
+        if counts:                                   # rows already there keep their numbers
+            from gspread.utils import rowcol_to_a1
+            col = header.index(COUNT_COLS[0]) + 1
+            _call(ws.batch_update, [{"range": f"{rowcol_to_a1(n, col)}:{rowcol_to_a1(n, col + 1)}", "values": [v]}
+                                    for n, v in counts], value_input_option="RAW")
+        print(f"  {ws.title}: +{len(new)} rows" + (" (rebuilt)" if rebuild else "")
+              + (f", newer views in {len(counts)}" if counts else ""))
 
 
 def main(full=False) -> int:
