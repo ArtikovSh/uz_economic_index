@@ -5,11 +5,12 @@ The session is checked explicitly before scraping, so an expired/revoked
 TG_SESSION_STRING fails with a clear message instead of Telethon prompting for a
 phone number (which crashes headless CI with EOFError).
 """
+import asyncio
 import os
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
-from telethon import TelegramClient
+from telethon import TelegramClient, errors
 from telethon.sessions import StringSession
 
 from config import (API_ID, API_HASH, PROXY, SESSION_STRING,
@@ -18,6 +19,17 @@ from store import RAW_COLS
 
 TASHKENT = timezone(timedelta(hours=TZ_OFFSET_HOURS))
 LOCAL_SESSION = "session_lda_index"
+
+# Telegram sometimes fails one channel for a few minutes (an internal error or a flood wait):
+# Telethon then retries for ~12 s and gives up. Such channels are collected again after a pause,
+# so a short outage does not leave a day open; a lasting error (a wrong handle, a private channel)
+# is reported at once, without waiting.
+RETRY_ROUNDS = 2                       # extra passes over the channels that failed transiently
+RETRY_PAUSE = 150                      # seconds before each extra pass
+MAX_FLOOD_PAUSE = 900                  # a longer flood wait is not waited out in this run
+TRANSIENT = (errors.ServerError, errors.RpcCallFailError, errors.RpcMcgetFailError,
+             errors.InterdcCallErrorError, errors.InterdcCallRichErrorError, errors.TimedOutError,
+             errors.FloodWaitError, errors.FloodPremiumWaitError, OSError)   # OSError: network, timeouts
 
 
 class SessionError(RuntimeError):
@@ -81,7 +93,9 @@ async def open_client():
     session = StringSession(SESSION_STRING) if SESSION_STRING else LOCAL_SESSION
     print(f"Session: {'StringSession (env)' if SESSION_STRING else 'local file'} | "
           f"connection: {'SOCKS5 proxy ' + str(PROXY[1:]) if PROXY else 'direct'}")
-    client = TelegramClient(session, int(API_ID), API_HASH, proxy=PROXY)
+    # raise_last_call_error: when Telethon gives up, the real error (RpcCallFailError, FloodWaitError)
+    # is raised instead of "ValueError: Request was unsuccessful 6 time(s)".
+    client = TelegramClient(session, int(API_ID), API_HASH, proxy=PROXY, raise_last_call_error=True)
     await client.connect()
     if not await client.is_user_authorized():
         await client.disconnect()
@@ -91,19 +105,49 @@ async def open_client():
     return client
 
 
-async def run_scraper(channels, start_utc, end_utc):
-    """Collect `channels` for the window. Returns (DataFrame, {channel: error})."""
+def transient(e):
+    """An error worth another try a few minutes later."""
+    return isinstance(e, TRANSIENT) or (
+        isinstance(e, ValueError) and str(e).startswith("Request was unsuccessful"))
+
+
+def retry_pause(errs, pause=RETRY_PAUSE):
+    """Seconds to wait before the next pass: the pause, or the longest flood wait if longer."""
+    flood = max((getattr(e, "seconds", 0) or 0 for e in errs), default=0)
+    return max(pause, min(flood + 5, MAX_FLOOD_PAUSE) if flood else 0)
+
+
+async def run_scraper(channels, start_utc, end_utc, rounds=RETRY_ROUNDS, pause=RETRY_PAUSE):
+    """Collect `channels` for the window. Returns (DataFrame, {channel: error}).
+
+    Channels that fail with a transient error are tried again, up to `rounds` more times,
+    each after `pause` seconds; the error reported is the one from the last try."""
     client = await open_client()
     try:
-        rows, failures = [], {}
-        for ch in channels:
-            try:
-                msgs = await fetch_channel_day(client, ch, start_utc, end_utc)
-                print(f"  {ch}: collected {len(msgs)} messages")
-                rows.extend(msgs)
-            except Exception as e:                       # one bad handle never stops the rest
-                failures[ch] = f"{type(e).__name__}: {e}"
-                print(f"  {ch}: FAILED — {failures[ch]}")
+        rows, failures, errs = [], {}, {}
+        todo = list(channels)
+        for attempt in range(rounds + 1):
+            if attempt:
+                wait = retry_pause(errs.values(), pause)
+                print(f"  retry {attempt}/{rounds} in {wait} s: {', '.join(todo)}", flush=True)
+                await asyncio.sleep(wait)
+                if not client.is_connected():
+                    await client.connect()
+            errs = {}
+            for ch in todo:
+                try:
+                    msgs = await fetch_channel_day(client, ch, start_utc, end_utc)
+                    print(f"  {ch}: collected {len(msgs)} messages")
+                    rows.extend(msgs)
+                    failures.pop(ch, None)
+                except Exception as e:                   # one bad handle never stops the rest
+                    failures[ch] = f"{type(e).__name__}: {e}"
+                    print(f"  {ch}: FAILED — {failures[ch]}")
+                    if transient(e):
+                        errs[ch] = e
+            todo = [ch for ch in todo if ch in errs]
+            if not todo:
+                break
         return pd.DataFrame(rows, columns=RAW_COLS), failures
     finally:
         await client.disconnect()
