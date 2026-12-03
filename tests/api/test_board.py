@@ -119,3 +119,15 @@ def test_no_board_without_data_or_when_refused(tg_log):
     assert not index.update_board(1000, "analyst", "uz", DATA)
     assert index.bot.user_row(index.q, 1000) is None or index.bot.user_row(index.q, 1000)["board_mid"] is None
     assert not index.update_board(1000, "analyst", "uz", "x" * 1100)          # over 1 KB: not sent
+
+
+def test_widgets_not_allowed_pauses_for_a_day(tg_log, monkeypatch):
+    def refuse(method, params=None, files=None, timeout=30):
+        tg_log["calls"].append((method, params))
+        raise index.botsetup.TgError("Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED")
+    monkeypatch.setattr(index, "tg", refuse)
+    monkeypatch.setattr(index, "_WIDGET_OFF_UNTIL", 0.0)
+    assert not index.update_board(1000, "analyst", "uz", DATA)
+    assert not index.update_board(1001, "analyst", "uz", DATA)
+    assert [m for m, _ in tg_log["calls"]] == ["sendWidget"]          # asked once, not for every person
+    assert index._WIDGET_OFF_UNTIL - index.time.time() > 86000

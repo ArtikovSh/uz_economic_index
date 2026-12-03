@@ -532,10 +532,15 @@ def board_data(role, lang, prefs=None):
         return None
 
 
+WIDGET_PAUSE = 86400                   # seconds: Telegram allows widgets only to some bots for now
+_WIDGET_OFF_UNTIL = 0.0
+
+
 def update_board(chat_id, role, lang, data, create=True):
     """The person's board widget: the same message gets the new numbers (editMessageWidgetData);
     without one, or when it is gone or of another role or language, a new one is sent and pinned
     (`create`: whether to send one). Returns whether the board shows `data` now."""
+    global _WIDGET_OFF_UNTIL
     if not data or not BOT_TOKEN:
         return False
     key = f"{role}:{lang}"
@@ -548,7 +553,7 @@ def update_board(chat_id, role, lang, data, create=True):
             if "not modified" in str(e):
                 return True
             print("board edit refused, sending a new one:", e)
-    if not create:
+    if not create or time.time() < _WIDGET_OFF_UNTIL:
         return False
     page = board.html(role, lang)
     if not board.fits(page, data):
@@ -559,6 +564,8 @@ def update_board(chat_id, role, lang, data, create=True):
                                 "disable_notification": True}, timeout=15)
     except botsetup.TgError as e:
         print("sendWidget refused:", e)
+        if "WIDGET_NOT_ALLOWED" in str(e):               # since 13 Nov 2026 general bots may not send widgets:
+            _WIDGET_OFF_UNTIL = time.time() + WIDGET_PAUSE   # ask again tomorrow, not for every person
         return False
     mid = msg.get("message_id") if isinstance(msg, dict) else None
     if not mid:
