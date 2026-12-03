@@ -337,7 +337,7 @@ def press(uid, data, mid=7):
 
 def test_bot_first_visit_language_and_gate(fresh_db, monkeypatch):
     edits = []
-    monkeypatch.setattr(index, "edit", lambda chat, mid, text, kb=None, blocks=None: edits.append((chat, text, kb, blocks)))
+    monkeypatch.setattr(index, "edit", lambda chat, mid, text, kb=None: edits.append((chat, text, kb)))
     monkeypatch.setattr(index, "answer_cb", lambda cb_id, text=None: None)
     index.handle_update(upd(501, "/start", lang="ru"))
     chat, text, kw = fresh_db[-1]                                   # first visit: about + language choice
@@ -360,7 +360,7 @@ def test_bot_first_visit_language_and_gate(fresh_db, monkeypatch):
 
 def test_bot_account_commands(fresh_db, monkeypatch):
     edits, answers = [], []
-    monkeypatch.setattr(index, "edit", lambda chat, mid, text, kb=None, blocks=None: edits.append((chat, text, kb, blocks)))
+    monkeypatch.setattr(index, "edit", lambda chat, mid, text, kb=None: edits.append((chat, text, kb)))
     monkeypatch.setattr(index, "answer_cb", lambda cb_id, text=None: answers.append(text))
     index.handle_update(upd(OWNER, "/approve 5 economist"))
     assert "admin panelida" in fresh_db[-1][1]
@@ -368,17 +368,13 @@ def test_bot_account_commands(fresh_db, monkeypatch):
     assert _auth.login(index.q, U(502), acc["account"]["login"], acc["password"])["ok"]
     index.handle_update(upd(502, "/me"))
     chat, text, kw = fresh_db[-1]
-    assert text.split("\n")[1:] == ["Login: <code>analyst.01</code>", "Rol: Analitik", text.split("\n")[3],
-                                    "Til: O‘zbekcha", "Kunlik xulosa: Yoqilgan"]      # one fact a line
+    assert "analyst.01" in text and "Analitik" in text and "Kunlik xulosa: yoqilgan" in text
     index.handle_update(press(502, "me:digest"))
-    assert answers[-1] == "Kunlik xulosa o‘chirildi" and "Kunlik xulosa: O‘chirilgan" in edits[-1][1]
-    table = [b for b in edits[-1][3] if b["type"] == "table"][0]          # the rich /me stays a table when edited
-    assert [[c["text"] if isinstance(c["text"], str) else c["text"]["text"] for c in row] for row in table["cells"]][-1] == [
-        "Kunlik xulosa", "O‘chirilgan"]
+    assert answers[-1] == "Kunlik xulosa o‘chirildi" and "o‘chirilgan" in edits[-1][1]
     assert index.bot.user_row(index.q, 502)["digest"] is False
     index.handle_update(press(502, "me:lang"))
     index.handle_update(press(502, "lang:ru:m"))
-    assert "Мой аккаунт" in edits[-1][1] and "Итоги дня: Выключены" in edits[-1][1]
+    assert "Мой аккаунт" in edits[-1][1] and "Итоги дня: выключены" in edits[-1][1]
     index.handle_update(upd(502, "/help"))
     assert "/week" in fresh_db[-1][1] and "Команды" in fresh_db[-1][1]
     index.handle_update(upd(502, "/today"))
@@ -498,26 +494,11 @@ def test_summaries_and_morning_digest(server, fresh_db, monkeypatch):
         index.ensure_schema()
         photos = []
 
-        rich = []
-
-        def rich_tg(method, params=None, files=None, timeout=30):
-            rich.append((method, params["rich_message"]["blocks"]))
-            return {}
-        monkeypatch.setattr(index, "tg", rich_tg)                        # topics: a table (Bot API 10.1)
-        index.send_details(OWNER, "topics", "kun:2026-10-04", "uz", {})
-        table = rich[-1][1][-1]
-        assert rich[-1][0] == "sendRichMessage" and table["type"] == "table"
-        assert [c["text"] for c in table["cells"][0]] == ["Mavzu", "Xabar", "ESI"] and len(table["cells"]) == 3
-
         def fake_tg(method, params=None, files=None, timeout=30):
-            if method == "sendRichMessage":
-                raise index.botsetup.TgError("Not Found: method not found")
             photos.append((method, params.get("photo"), bool(files), "reply_markup" in params, params["caption"]))
             return {"photo": [{"file_id": "small"}, {"file_id": "big"}]}
-        monkeypatch.setattr(index, "tg", fake_tg)                        # refused: the card, as before
-        monkeypatch.setattr(index, "_RICH_OFF_UNTIL", 0.0)
+        monkeypatch.setattr(index, "tg", fake_tg)
         index.send_details(OWNER, "topics", "kun:2026-10-04", "uz", {})
-        assert index._RICH_OFF_UNTIL > 0                                  # not tried again for a while
         index.send_details(OWNER, "topics", "kun:2026-10-04", "uz", {})          # uploaded once, then reused
         assert [p[:4] for p in photos] == [("sendPhoto", None, True, False), ("sendPhoto", "big", False, False)]
         assert photos[0][4].startswith("<b>Mavzular · 4-oktabr 2026</b>\n3 ta iqtisodiy xabar")
@@ -610,27 +591,21 @@ def test_top_posts_headline_and_short_text():
     assert index.post_parts("Sarlavhasiz bitta qatorli post. Davomi shu yerda.") == ("Sarlavhasiz bitta qatorli post.", "Davomi shu yerda.")
     rows = [{"channel": "@kunuzofficial", "message_id": 5, "primary_topic": "trade", "tone": "pos", "raw_text": raw}]
     data = {"kind": "kun", "start": "2026-10-05", "end": "2026-10-05"}
-    rows[0]["views"] = 288_900
     text = index.bot.top_text(rows, data, "uz", {"@kunuzofficial": "Kun.uz"}, index.post_parts)
-    assert '1. <b>Eksport 9 oyda 18% oshdi</b>\nStatistika' in text
-    assert text.endswith('\n<i><a href="https://t.me/kunuzofficial/5">Kun.uz</a>, 288,9 ming ko‘rish</i>')
-    body = text.split("\n")[3]
-    assert len(body) > 101 and len(body) <= index.bot.TOP_BODY + 1                 # a longer text than before
-    items = index.bot.top_rich(rows, data, "uz", {"@kunuzofficial": "Kun.uz"}, index.post_parts)[1]["items"]
-    assert items[0]["value"] == 1 and items[0]["blocks"][-1]["text"]["text"][0]["url"] == "https://t.me/kunuzofficial/5"
-    assert index.bot.views_label(950, "uz") == "950 ko‘rish" and index.bot.views_label(12_345, "en") == "12.3K views"
+    assert ('1. <i><a href="https://t.me/kunuzofficial/5">Kun.uz</a> · Tashqi savdo · ijobiy</i>\n'
+            '<b>Eksport 9 oyda 18% oshdi</b>\nStatistika') in text
 
 
 def test_ten_top_posts_fit_one_message():
     rows = [{"channel": "@kunuzofficial", "message_id": i, "primary_topic": "labour_income", "tone": "pos",
              "raw_text": "x", "headline": "h"} for i in range(10)]
-    longest = lambda raw, body_limit=100, headline=None: ("С" * 300, "Т" * 179 + "…")   # longer than post_parts gives
+    longest = lambda raw, headline=None: ("С" * 300, "Т" * 99 + "…")            # longer than post_parts gives
     data = {"kind": "kun", "start": "2026-10-05", "end": "2026-10-05"}
     text = index.bot.top_text(rows, data, "ru", {"@kunuzofficial": "Kun.uz"}, longest)
     assert index.bot.visible_len(text) <= index.bot.TG_TEXT_LIMIT
     posts = text.split("\n\n")[1:]
     assert len(posts) == 10 and all("С" * 300 in p for p in posts)              # every headline stays
-    kept = [("Т" * 179) in p for p in posts]
+    kept = [("Т" * 99) in p for p in posts]
     assert kept == sorted(kept, reverse=True) and 0 < kept.count(False) < 10     # the last posts lose their text
     assert index.bot.visible_len("<b>a&amp;b</b> 📈") == 6                         # tags out, '&' one, emoji two
 

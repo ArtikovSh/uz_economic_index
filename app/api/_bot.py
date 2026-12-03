@@ -49,14 +49,8 @@ alter table bot_cards    enable row level security;
 T = {
     "uz": {
         "brand_tag": "O‘zbekiston iqtisodiy yangiliklar indeksi",
-        "f_login": "Login", "f_role": "Rol", "f_until": "Muddat", "f_lang": "Til", "f_digest": "Kunlik xulosa",
-        "until_x": "{x} gacha", "forever": "Muddatsiz", "on": "Yoqilgan", "off": "O‘chirilgan",
         "f_name": "Ism-familiya", "f_org": "Departament", "f_tg": "Telegram", "f_reason": "Sabab",
-        "f_code": "Kod", "f_valid": "Amal qiladi", "valid_2m": "2 daqiqa", "f_time": "Vaqt", "f_device": "Qurilma",
-        "web_code_title": "Brauzer orqali kirish kodi",
-        "c_topic": "Mavzu", "c_posts": "Xabar", "c_week": "Hafta", "c_prev": "Oldingi", "c_change": "O‘zg.",
-        "topic_line": "{name}: {n} ta xabar, ESI {esi}",
-        "views": "{x} ming ko‘rish", "views_small": "{x} ko‘rish",
+        "f_time": "Vaqt", "f_device": "Qurilma",
         "about": "Har kuni E’tibor (EAI) va Kayfiyat (ESI) ko‘rsatkichlari, mavzular va asosiy xabarlar.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Kirish",
@@ -135,14 +129,8 @@ T = {
     },
     "ru": {
         "brand_tag": "Индекс экономических новостей Узбекистана",
-        "f_login": "Логин", "f_role": "Роль", "f_until": "Срок", "f_lang": "Язык", "f_digest": "Итоги дня",
-        "until_x": "до {x}", "forever": "Бессрочно", "on": "Включены", "off": "Выключены",
         "f_name": "Имя и фамилия", "f_org": "Департамент", "f_tg": "Telegram", "f_reason": "Причина",
-        "f_code": "Код", "f_valid": "Действует", "valid_2m": "2 минуты", "f_time": "Время", "f_device": "Устройство",
-        "web_code_title": "Код для входа через браузер",
-        "c_topic": "Тема", "c_posts": "Новостей", "c_week": "Неделя", "c_prev": "Пред.", "c_change": "Изм.",
-        "topic_line": "{name}: новостей {n}, ESI {esi}",
-        "views": "{x} тыс. просмотров", "views_small": "{x} просмотров",
+        "f_time": "Время", "f_device": "Устройство",
         "about": "Каждый день — показатели Внимание (EAI) и Настроение (ESI), темы и главные новости.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Вход",
@@ -221,14 +209,8 @@ T = {
     },
     "en": {
         "brand_tag": "Uzbekistan economic news index",
-        "f_login": "Login", "f_role": "Role", "f_until": "Valid", "f_lang": "Language", "f_digest": "Daily summary",
-        "until_x": "until {x}", "forever": "No end date", "on": "On", "off": "Off",
         "f_name": "Full name", "f_org": "Department", "f_tg": "Telegram", "f_reason": "Reason",
-        "f_code": "Code", "f_valid": "Valid for", "valid_2m": "2 minutes", "f_time": "Time", "f_device": "Device",
-        "web_code_title": "Browser sign-in code",
-        "c_topic": "Topic", "c_posts": "Posts", "c_week": "Week", "c_prev": "Previous", "c_change": "Change",
-        "topic_line": "{name}: {n} posts, ESI {esi}",
-        "views": "{x}K views", "views_small": "{x} views",
+        "f_time": "Time", "f_device": "Device",
         "about": "Every day: the Attention (EAI) and Sentiment (ESI) indicators, topics and top posts.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Sign in",
@@ -670,10 +652,6 @@ def caption(data, lang, em=None):
     return "\n".join(lines)
 
 
-def topic_esi(x):
-    return 100 * (x["p"] - x["g"]) / x["n"] if x["n"] else None
-
-
 def topics_text(data, lang, em=None):
     if not data or not data["topics"]:
         return tr(lang, "no_data")
@@ -681,8 +659,8 @@ def topics_text(data, lang, em=None):
     out = [ic(em, "topics") + "<b>" + escape(tr(lang, "topics_title", d=when)) + "</b>",
            escape(tr(lang, "topics_sub", n=num(data["econ"], lang))), ""]
     for x in data["topics"]:
-        out.append(escape(tr(lang, "topic_line", name="\0", n=num(x["n"], lang), esi=signed(topic_esi(x), lang)))
-                   .replace("\0", f"<b>{escape(topic_name(lang, x['t']))}</b>"))
+        esi = 100 * (x["p"] - x["g"]) / x["n"] if x["n"] else None
+        out.append(f"<b>{escape(topic_name(lang, x['t']))}</b> — {num(x['n'], lang)} · ESI {signed(esi, lang)}")
     return "\n".join(out)
 
 
@@ -700,40 +678,24 @@ def visible_len(html_text):
     return len(unescape(re.sub(r"<[^>]+>", "", html_text)).encode("utf-16-le")) // 2
 
 
-TOP_BODY = 180                         # characters of each post's text under its headline
-
-
-def views_label(v, lang):
-    """'288,9 ming ko‘rish' / '288,9 тыс. просмотров' / '288.9K views'; below a thousand as is."""
-    v = int(v or 0)
-    if v < 1000:
-        return tr(lang, "views_small", x=num(v, lang))
-    return tr(lang, "views", x=num(v / 1000, lang, 1))
-
-
-def _post_items(rows, lang, titles, parts):
-    """(link, channel name, headline, text, views label) of each post."""
-    out = []
-    for r in rows:
-        ch = str(r["channel"])
-        head, body = parts(r["raw_text"], body_limit=TOP_BODY, headline=r.get("headline"))
-        out.append((f"https://t.me/{ch.lstrip('@')}/{r['message_id']}", titles.get(ch, ch), head, body,
-                    views_label(r.get("views"), lang)))
-    return out
-
-
 def top_text(rows, data, lang, titles, parts, em=None):
-    """Each post: the headline in bold, its text, then the channel (a link to the post) and the
-    views on a line of their own. `parts(raw, body_limit, headline)` splits a post into (headline,
-    text). Should the message outgrow Telegram's limit, the last posts lose their text first."""
+    """Each post: the channel (a link to the post), topic and tone first, then the headline in
+    bold and up to 100 characters of the text. `parts(raw)` splits a post into (headline, text).
+    Should the message outgrow Telegram's limit, the last posts lose their text first."""
     if not rows:
         return tr(lang, "no_posts")
     title = ic(em, "news") + "<b>" + escape(tr(lang, "top_title", d=period_label(data, lang))) + "</b>"
     items = []
-    for i, (link, name, head, body, views) in enumerate(_post_items(rows, lang, titles, parts), 1):
-        meta = f'<i><a href="{escape(link)}">{escape(name)}</a>, {escape(views)}</i>'
-        items.append([f"\n{i}. <b>{escape(head)}</b>", f"\n{escape(body)}" if body else "", f"\n{meta}"])
-    text = lambda: "\n".join([title] + ["".join(item) for item in items])
+    for i, r in enumerate(rows, 1):
+        ch = str(r["channel"])
+        link = f"https://t.me/{ch.lstrip('@')}/{r['message_id']}"
+        name = escape(titles.get(ch, ch.lstrip("@")))
+        head, body = parts(r["raw_text"], headline=r.get("headline"))
+        mark = ic(em, {"pos": "rise", "neg": "fall"}.get(r["tone"], ""))
+        meta = (f'<a href="{escape(link)}">{name}</a> · {escape(topic_name(lang, r["primary_topic"]))} · '
+                f'{mark}{escape(tr(lang, "tone")[r["tone"]])}')
+        items.append([f"\n{i}. <i>{meta}</i>\n<b>{escape(head)}</b>", f"\n{escape(body)}" if body else ""])
+    text = lambda: "\n".join([title] + [head + body for head, body in items])
     for item in reversed(items):
         if visible_len(text()) <= TG_TEXT_LIMIT:
             break
@@ -767,24 +729,19 @@ def home_text(lang, em=None):
             f"{ic(em, 'bell')}{escape(tr(lang, 'morning'))}")
 
 
-def me_facts(acc, digest, lang):
-    """/me as (label, value) pairs, one fact each."""
-    if acc.get("owner"):
-        facts = [(tr(lang, "f_role"), tr(lang, "me_owner"))]
-    else:
-        until = acc.get("expires_at")
-        facts = [(tr(lang, "f_login"), acc["login"]),
-                 (tr(lang, "f_role"), tr(lang, "roles").get(acc["role"], acc["role"])),
-                 (tr(lang, "f_until"), tr(lang, "until_x", x=until.strftime("%d.%m.%Y")) if until else tr(lang, "forever"))]
-    return facts + [(tr(lang, "f_lang"), LANG_NAMES[lang]), (tr(lang, "f_digest"), tr(lang, "on" if digest else "off"))]
-
-
 def me_text(acc, digest, lang, em=None):
-    """/me as text (when a rich message cannot be sent): one labelled fact per line."""
+    # short facts share a line: Telegram sizes the message by its longest line, and a narrow
+    # message leaves the buttons under it wider than the message
     lines = [f"{ic(em, 'user')}<b>{escape(tr(lang, 'me_title'))}</b>"]
-    for k, v in me_facts(acc, digest, lang):
-        v = f"<code>{escape(v)}</code>" if k == tr(lang, "f_login") else escape(v)
-        lines.append(f"{escape(k)}: {v}")
+    if acc.get("owner"):
+        lines.append(escape(tr(lang, "me_owner")))
+    else:
+        lines.append(tr(lang, "me_login", x=f"<code>{escape(acc['login'])}</code>") + " · "
+                     + escape(tr(lang, "me_role", x=tr(lang, "roles").get(acc["role"], acc["role"]))))
+        until = acc.get("expires_at")
+        lines.append(escape(tr(lang, "me_until", x=until.strftime("%d.%m.%Y")) if until else tr(lang, "me_forever")))
+    lines.append(escape(tr(lang, "lang_title")) + ": " + LANG_NAMES[lang] + " · "
+                 + ic(em, "bell") + escape(tr(lang, "digest_on" if digest else "digest_off")))
     return "\n".join(lines)
 
 
@@ -802,67 +759,3 @@ def facts_text(title, facts, em=None, icon=None, note=None):
     """A title, then each (label, value) on its own line; an optional note in italics."""
     lines = [f"{ic(em, icon)}<b>{escape(title)}</b>"] + [f"{escape(k)}: {escape(str(v))}" for k, v in facts]
     return "\n".join(lines) + (f"\n\n<i>{escape(note)}</i>" if note else "")
-
-
-# ------------------------------------------------------- rich messages -------
-# Bot API 10.1: tables, lists and expandable quotes as blocks. index.send_rich() sends them and
-# falls back to the text version when Telegram refuses (an older server, a client without them).
-def r_bold(x):
-    return {"type": "bold", "text": x}
-
-
-def r_italic(x):
-    return {"type": "italic", "text": x}
-
-
-def r_link(x, url):
-    return {"type": "url", "text": x, "url": url}
-
-
-def r_para(x):
-    return {"type": "paragraph", "text": x}
-
-
-def r_heading(x, size=3):
-    return {"type": "heading", "text": x, "size": size}
-
-
-def r_cell(x, header=False, align="left"):
-    return {"text": x, "is_header": header, "align": align, "valign": "middle"}
-
-
-def r_table(rows, header=None, numeric_from=1):
-    """A table: an optional header row, then the rows; columns from `numeric_from` on are right-aligned."""
-    al = lambda i: "right" if i >= numeric_from else "left"
-    cells = [[r_cell(h, True, al(i)) for i, h in enumerate(header)]] if header else []
-    cells += [[r_cell(v, False, al(i)) for i, v in enumerate(row)] for row in rows]
-    return {"type": "table", "cells": cells, "is_compact": True}
-
-
-def r_facts(title, facts, note=None):
-    """A title and a two-column table of (label, value); an optional note under it."""
-    rows = [[k, r_bold(str(v))] for k, v in facts]
-    blocks = [r_heading(title), r_table(rows, numeric_from=9)]
-    return blocks + ([r_para(r_italic(note))] if note else [])
-
-
-def me_rich(acc, digest, lang):
-    return r_facts(tr(lang, "me_title"), me_facts(acc, digest, lang))
-
-
-def topics_rich(data, lang):
-    head = [tr(lang, "c_topic"), tr(lang, "c_posts"), "ESI"]
-    rows = [[topic_name(lang, x["t"]), num(x["n"], lang), signed(topic_esi(x), lang)] for x in data["topics"]]
-    return [r_heading(tr(lang, "topics_title", d=period_label(data, lang))),
-            r_para(tr(lang, "topics_sub", n=num(data["econ"], lang))),
-            r_table(rows, head)]
-
-
-def top_rich(rows, data, lang, titles, parts):
-    """The top posts as a numbered list: headline, text, then the channel (linked) and views."""
-    items = []
-    for i, (link, name, head, body, views) in enumerate(_post_items(rows, lang, titles, parts), 1):
-        blocks = [r_para(r_bold(head))] + ([r_para(body)] if body else [])
-        blocks.append(r_para(r_italic([r_link(name, link), f", {views}"])))
-        items.append({"blocks": blocks, "type": "1", "value": i})
-    return [r_heading(tr(lang, "top_title", d=period_label(data, lang))), {"type": "list", "items": items}]
