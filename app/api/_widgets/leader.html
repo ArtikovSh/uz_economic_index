@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font:13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tg-theme-text-color,#0F1B2D)}
+.w{padding:10px 12px}.h{display:grid;gap:8px}.p{font-weight:600;white-space:nowrap}
+.s{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));order:-1;background:var(--tg-theme-secondary-bg-color,#EEF2F7);border-radius:9px;padding:2px}
+.s i{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/3);background:var(--tg-theme-bg-color,#fff);border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .32s cubic-bezier(.22,1,.36,1)}
+.s button{position:relative;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;height:28px;padding:0;color:var(--tg-theme-hint-color,#5B6B7F);transition:color .25s}
+.s button.on{color:var(--tg-theme-text-color,#0F1B2D)}
+svg{display:block;width:100%;max-width:236px;margin:4px auto 0}
+.v{text-align:center;font-size:32px;font-weight:700;line-height:1.1;margin-top:-6px}
+.z{text-align:center;font-size:12px;font-weight:600}.pos{color:#0E7490}.neg{color:#C2410C}.dk .pos{color:#4FC3D6}.dk .neg{color:#F0895A}.neu{color:var(--tg-theme-hint-color,#5B6B7F)}
+.c{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;padding-top:8px;border-top:1px solid var(--tg-theme-section-separator-color,#E3E8EF);text-align:center}
+.c small{display:block;color:var(--tg-theme-hint-color,#5B6B7F);font-size:11px}.c b{font-size:14px;font-weight:600}
+</style><div class="w"><div class="h"><div class="p" id="p"></div><div class="s" id="g"><i id="t"></i></div></div>
+<svg viewBox="0 0 320 172"><g fill="none" stroke-width="18"><path id="a0" stroke="#F6D5C4"/><path id="a1" stroke="#DCE2EA"/><path id="a2" stroke="#C3E4EA"/><path id="f"/></g>
+<g fill="currentColor" font-size="12" text-anchor="middle"><text x="32" y="170">−100</text><text x="160" y="13">0</text><text x="288" y="170">+100</text></g>
+<line id="n" x1="160" y1="160" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><circle cx="160" cy="160" r="9" fill="currentColor"/></svg>
+<div class="v" id="v"></div><div class="z" id="z"></div>
+<div class="c"><div><small id="pl"></small><b id="pv"></b></div><div><small id="cl"></small><b id="d"></b></div></div></div><script>
+var L=/*L*/{},$=function(i){return document.getElementById(i)};if(TelegramWidget.colorScheme=="dark")document.body.className="dk";
+var P=function(v,r){r=r||128;var a=Math.PI*(1-(v+100)/200);return[160+r*Math.cos(a),160-r*Math.sin(a)]},A=function(a,b){return"M"+P(a)+" A128 128 0 0 1 "+P(b)};
+$("a0").setAttribute("d",A(-100,-16));$("a1").setAttribute("d",A(-14,14));$("a2").setAttribute("d",A(16,100));
+var R=Math.round,sg=function(x){return x==null?"—":(x>0?"+":x<0?"−":"")+Math.abs(x)},Z=function(x){return x==null?"neu":x>=15?"pos":x<=-15?"neg":"neu"};
+var back=function(t){return 1+2.70158*Math.pow(t-1,3)+1.70158*Math.pow(t-1,2)};
+var D=[],k=0,cur=0,raf=0,S=0;
+function rd(){var x=null;try{x=JSON.parse(TelegramWidget.chatData||"null")}catch(e){}D=x&&x.d||[];k=Math.min(k,Math.max(D.length-1,0))}
+function draw(x){var q=P(x,98);$("n").setAttribute("x2",q[0]);$("n").setAttribute("y2",q[1]);
+$("f").setAttribute("d",x>16?A(16,x):x<-16?A(x,-16):"");$("f").setAttribute("stroke",x<0?"#C2410C":"#0E7490");$("v").textContent=sg(R(x))}
+function show(j,first){if(!D.length)return;k=j;var e=D[j],val=e[1],pv=e[2],from=cur;cur=val==null?0:val;
+$("p").textContent=e[0];$("z").textContent=val==null?L.none:L.tone[Z(val)];$("z").className="z "+Z(val);$("v").className="v "+Z(val);
+$("pl").textContent=L.prev[j];$("pv").textContent=sg(pv);var ch=val==null||pv==null?null:val-pv;
+$("cl").textContent=L.change;$("d").textContent=ch==null?"—":sg(ch)+" "+L.pts;$("d").className=ch>0?"pos":ch<0?"neg":"";
+$("t").style.transform="translateX("+j*100+"%)";[].forEach.call(document.querySelectorAll(".s button"),function(b,i){b.className=i==j?"on":""});
+cancelAnimationFrame(raf);clearTimeout(S);if(first){draw(cur);if(val==null)$("v").textContent="—";return}var t0=Date.now(),
+run=function(){var q=Math.min(1,(Date.now()-t0)/700);draw(from+(cur-from)*back(q));if(q<1)raf=requestAnimationFrame(run);else if(val==null)$("v").textContent="—"};
+raf=requestAnimationFrame(run);S=setTimeout(function(){cancelAnimationFrame(raf);draw(cur);if(val==null)$("v").textContent="—"},800)}
+L.tabs.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.onclick=function(){show(i);try{localStorage.setItem("k",i)}catch(e){}};$("g").appendChild(b)});
+try{k=+localStorage.getItem("k")||0}catch(e){}
+rd();show(k,1);TelegramWidget.onEvent("chatDataChanged",function(){rd();show(k)});
+</script>

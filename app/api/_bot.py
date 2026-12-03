@@ -38,6 +38,8 @@ create table if not exists bot_cards (     -- Telegram file id of each rendered 
     created_at timestamptz not null default now(),
     primary key (kind, period, lang)
 );
+alter table bot_users add column if not exists board_mid bigint;   -- the board widget's message
+alter table bot_users add column if not exists board_key text;     -- its role and language ('analyst:uz')
 alter table bot_users    enable row level security;
 alter table bot_settings enable row level security;
 alter table bot_cards    enable row level security;

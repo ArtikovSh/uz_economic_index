@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font:12px Arial,Helvetica,sans-serif;color:var(--tg-theme-text-color,#000)}
+.w{padding:10px 12px 8px}.h{display:grid;gap:8px}
+.p{font-weight:700;font-style:italic;font-size:13px;white-space:nowrap}
+.s{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));order:-1;background:var(--tg-theme-secondary-bg-color,#EEF1F5);border-radius:8px;padding:2px}
+.s i{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/3);background:var(--tg-theme-bg-color,#fff);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .32s cubic-bezier(.22,1,.36,1)}
+.s button{position:relative;border:0;background:none;font:inherit;font-size:12px;font-weight:700;height:28px;padding:0;color:var(--tg-theme-hint-color,#4F6178);transition:color .25s}
+.s button.on{color:var(--tg-theme-text-color,#2F496F)}
+.r{height:2px;background:var(--tg-theme-link-color,#2F496F);margin:8px 0 9px}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.l{font-size:11px}.v{font-size:22px;font-weight:700;color:var(--tg-theme-link-color,#2F496F);margin-top:2px}
+.d{font-size:11px;margin-top:1px;color:var(--tg-theme-hint-color,#4F6178)}svg{display:block;width:100%;margin-top:8px}
+</style><div class="w"><div class="h"><div class="p" id="p"></div><div class="s" id="g"><i id="t"></i></div></div>
+<div class="r"></div><div class="k"><div><div class="l" id="le"></div><div class="v" id="e"></div><div class="d" id="de"></div></div>
+<div><div class="l" id="ls"></div><div class="v" id="s"></div><div class="d" id="ds"></div></div></div>
+<svg id="c" viewBox="0 0 276 92"></svg></div><script>
+var L=/*L*/{},$=function(i){return document.getElementById(i)},W=276/7,H=62,T=14,ink="var(--tg-theme-link-color,#2F496F)";
+var D=[],k=0,now=null,raf=0,S=0;
+function f(v,g){return v==null?"—":(v<0?"−":g&&v>0?"+":"")+Math.abs(v).toFixed(1).replace(".",L.dec)}
+function rd(){var x=null;try{x=JSON.parse(TelegramWidget.chatData||"null")}catch(e){}D=x&&x.d||[];k=Math.min(k,Math.max(D.length-1,0))}
+function draw(o,x){$("e").textContent=f(o.e);$("s").textContent=f(o.s,1);
+var b=o.b.map(function(v){return v==null?0:v}),lo=Math.min(0,Math.min.apply(0,b),-20),hi=Math.max(Math.max.apply(0,b),60),y=function(v){return T+H*(hi-v)/(hi-lo)},z=y(0),g="";
+b.forEach(function(v,i){var X=i*W+W*.2,w=W*.6,a=Math.min(y(v),z);g+='<rect x="'+X+'" y="'+a+'" width="'+w+'" height="'+Math.max(1,Math.abs(y(v)-z))+'" fill="'+ink+'"/><text x="'+(X+w/2)+'" y="90" text-anchor="middle" font-size="10" fill="currentColor">'+(x[i]||"")+'</text>';
+if(i==b.length-1&&o.b[i]!=null)g+='<text x="'+(X+w/2)+'" y="'+(v<0?y(v)+11:a-3)+'" text-anchor="middle" font-size="10" font-weight="700" fill="currentColor">'+f(v,1)+'</text>'});
+$("c").innerHTML=g+'<line x1="0" x2="276" y1="'+z+'" y2="'+z+'" stroke="currentColor" stroke-opacity=".35"/>'}
+function show(j,first){if(!D.length)return;k=j;var d=D[j],to={e:d.e,s:d.s,b:d.b},from=now||to;now=to;
+$("p").textContent=d.p;$("de").textContent=L.n[j]+": "+f(d.de,1)+" "+L.pp;$("ds").textContent=L.n[j]+": "+f(d.ds,1);
+$("t").style.transform="translateX("+j*100+"%)";[].forEach.call(document.querySelectorAll(".s button"),function(b,i){b.className=i==j?"on":""});
+cancelAnimationFrame(raf);clearTimeout(S);if(first)return draw(to,d.x);var t0=Date.now(),M=function(a,c,q){return a==null||c==null?c:a+(c-a)*q},
+run=function(){var q=Math.min(1,(Date.now()-t0)/420);q=1-Math.pow(1-q,3);draw({e:M(from.e,to.e,q),s:M(from.s,to.s,q),b:to.b.map(function(v,i){return M(from.b[i],v,q)})},d.x);if(q<1)raf=requestAnimationFrame(run)};
+raf=requestAnimationFrame(run);S=setTimeout(function(){cancelAnimationFrame(raf);draw(to,d.x)},520)}
+$("le").textContent=L.eai;$("ls").textContent=L.esi;
+L.tabs.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.onclick=function(){show(i);try{localStorage.setItem("k",i)}catch(e){}};$("g").appendChild(b)});
+try{k=+localStorage.getItem("k")||0}catch(e){}
+rd();now=null;show(k,1);TelegramWidget.onEvent("chatDataChanged",function(){rd();show(k)});
+</script>

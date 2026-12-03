@@ -134,6 +134,10 @@ def test_day_card_at_nine_week_text_at_ten(account, news, fresh_db, monkeypatch)
     assert index.run_digest(monday(9))["sent"] == 3  # owner analytic day + week, the leader's day card
     photos = [e for e in events if e[0] == "sendPhoto"]
     assert len(photos) == 1 and photos[0][1]["chat_id"] == 701
+    widgets = [e[1] for e in events if e[0] == "sendWidget" and e[1]["chat_id"] == 701]
+    assert len(widgets) == 1 and "TelegramWidget" in widgets[0]["html"]      # the leader's speedometer board
+    latest = index.board.latest_starts(index.q)["kun"]                     # the board shows the latest closed day
+    assert __import__("json").loads(widgets[0]["chat_data"])["d"][0][0] == index.bot.day_label(latest, "uz", False)
     row = index.bot.user_row(index.q, 701)
     assert str(row["digest_day"]) == "2026-05-03" and row["digest_week"] is None
     assert index.run_digest(monday(9))["sent"] == 0

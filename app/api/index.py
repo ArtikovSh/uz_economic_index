@@ -45,6 +45,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _auth as auth  # noqa: E402  (helper modules next to this file, not endpoints)
+import _board as board  # noqa: E402
 import _bot as bot  # noqa: E402
 import _botsetup as botsetup  # noqa: E402
 import _channels as channels  # noqa: E402
@@ -519,6 +520,59 @@ def send_leader_card(chat_id, data, lang, caption):
         return False
 
 
+# --------------------------------------------------------------- board -------
+def board_data(role, lang, prefs=None):
+    """The board's chat_data for a role, or None (no closed day yet, or it could not be built)."""
+    try:
+        if role == "leader":
+            return board.leader_data(q, prefs or {}, lang, LEADER_SQL)
+        return board.analyst_data(q, lang)
+    except Exception as e:                               # the board never stops a summary
+        print("board data error:", repr(e))
+        return None
+
+
+def update_board(chat_id, role, lang, data, create=True):
+    """The person's board widget: the same message gets the new numbers (editMessageWidgetData);
+    without one, or when it is gone or of another role or language, a new one is sent and pinned
+    (`create`: whether to send one). Returns whether the board shows `data` now."""
+    if not data or not BOT_TOKEN:
+        return False
+    key = f"{role}:{lang}"
+    row = bot.user_row(q, chat_id) or {}
+    if row.get("board_mid") and row.get("board_key") == key:
+        try:
+            tg("editMessageWidgetData", {"chat_id": chat_id, "message_id": row["board_mid"], "chat_data": data}, timeout=10)
+            return True
+        except botsetup.TgError as e:
+            if "not modified" in str(e):
+                return True
+            print("board edit refused, sending a new one:", e)
+    if not create:
+        return False
+    page = board.html(role, lang)
+    if not board.fits(page, data):
+        print("board too large:", key, len(page.encode()), len(data.encode()))
+        return False
+    try:
+        msg = tg("sendWidget", {"chat_id": chat_id, "html": page, "height": board.HEIGHT[role], "chat_data": data,
+                                "disable_notification": True}, timeout=15)
+    except botsetup.TgError as e:
+        print("sendWidget refused:", e)
+        return False
+    mid = msg.get("message_id") if isinstance(msg, dict) else None
+    if not mid:
+        return False
+    calls = [("pinChatMessage", {"chat_id": chat_id, "message_id": mid, "disable_notification": True})]
+    if row.get("board_mid"):
+        calls.insert(0, ("unpinChatMessage", {"chat_id": chat_id, "message_id": row["board_mid"]}))
+    _tg_quiet(calls)
+    q("""insert into bot_users (telegram_id, board_mid, board_key) values (%s, %s, %s)
+         on conflict (telegram_id) do update set board_mid=excluded.board_mid, board_key=excluded.board_key""",
+      (chat_id, mid, key))
+    return True
+
+
 def summary(kind, start=None):
     try:
         return bot.summary(q, kind, start)
@@ -530,6 +584,8 @@ def send_summary(chat_id, kind, lang, em):
     data = summary(kind)
     if not data:
         return send(chat_id, bot.tr(lang, "no_data"))
+    if kind == "kun" and not (bot.user_row(q, chat_id) or {}).get("board_mid"):
+        update_board(chat_id, "analyst", lang, board_data("analyst", lang))
     return send_card(chat_id, data, lang, bot.caption(data, lang, em), summary_kb(data, lang, em))
 
 
@@ -595,9 +651,13 @@ def run_digest(now=None):
                     and not exists (select 1 from accounts a where a.telegram_id=t.tg and a.status='active'
                                     and a.role='leader' and (a.expires_at is null or a.expires_at > now()))""",
                (int(ADMIN_ID) if ADMIN_ID else None,)) or []
-    em, sent = emoji(), 0
+    em, sent, boards = emoji(), 0, {}
     for p in people:
         lang = p["lang"] or "uz"
+        if day and not (p["digest_day"] and p["digest_day"] >= _date(day["start"])):   # a new day: the board
+            if lang not in boards:                                                         # first (pinned), then the card
+                boards[lang] = board_data("analyst", lang)
+            update_board(p["tg"], "analyst", lang, boards[lang])
         for data, col in ((day, "digest_day"), (week, "digest_week")):
             start = _date(data["start"]) if data else None
             if not data or (p[col] and p[col] >= start):
@@ -617,6 +677,8 @@ def run_digest(now=None):
     periods = [(day, "digest_day")] + ([(week, "digest_week")] if local.hour >= LEADER_WEEK_HOUR else [])
     for p in leaders:
         lang = p["lang"] or "uz"
+        if day and not (p["digest_day"] and p["digest_day"] >= _date(day["start"])):
+            update_board(p["tg"], "leader", lang, board_data("leader", lang, p))
         for data, col in periods:
             start = _date(data["start"]) if data else None
             if not data or (p[col] and p[col] >= start):
@@ -844,7 +906,10 @@ def handle_update(update):
             data = summary("kun" if cmd == "/today" else "hafta")
             if not data:
                 return send(chat_id, bot.tr(lang, "no_data"))
-            return (send_leader_summary(chat_id, leader.prefs(q, acc["id"], user["id"]), data, lang)
+            prefs = leader.prefs(q, acc["id"], user["id"])
+            if cmd == "/today" and not (bot.user_row(q, chat_id) or {}).get("board_mid"):
+                update_board(chat_id, "leader", lang, board_data("leader", lang, prefs))
+            return (send_leader_summary(chat_id, prefs, data, lang)
                     or send(chat_id, bot.tr(lang, "no_data")))
         return home(chat_id, state, acc, lang, em)
 
