@@ -69,7 +69,7 @@ export function renderPosts(ctx) {
     ${P.mode === 'range' ? `<span>${esc(t('ps.nDays', { n: dayCount(P.from, P.to) }))}</span>` : ''}${icon('chevronDown', 16, 2)}</button>
   ${tags.length ? `<div class="tags">${tags.map(([kind, val, label]) => `
     <span class="tag">${esc(label)}<button data-untag="${kind}" data-val="${esc(val)}" aria-label="${esc(t('ps.remove', { x: label }))}">${icon('close', 14, 2.2)}</button></span>`).join('')}</div>` : ''}
-  <div class="plist" aria-busy="${P.loading}">${list}</div>
+  <div class="plist${P.fresh ? ' fresh' : ''}" aria-busy="${P.loading}"${P.hold ? ` style="min-height:${P.hold}px"` : ''}>${list}</div>
   ${desktop ? `<aside class="filters-panel card" aria-label="${esc(t('ps.filters'))}"></aside>` : ''}`;
 
   // ------------------------------------------------------------ loading --
@@ -77,7 +77,10 @@ export function renderPosts(ctx) {
     if (P.filterTimer) reset = true;                 // pagination during a pending filter must start over
     clearTimeout(P.filterTimer); P.filterTimer = null;
     const my = ++seq;
-    if (reset) { P.items = []; P.total = null; }
+    // a new filter keeps the list as tall as it was until the answer comes: no collapse to two
+    // placeholders and back; the new cards then fade in once
+    if (reset) { P.hold = document.querySelector('.plist')?.offsetHeight || 0; P.items = []; P.total = null; }
+    P.fresh = false;
     P.loading = true; P.error = '';
     if (reset) ctx.draw(false);
     let r = null;
@@ -89,9 +92,12 @@ export function renderPosts(ctx) {
     P.loading = false;
     if (r && r.ok) {
       P.items = reset ? r.items : P.items.concat(r.items);
+      P.fresh = reset;
       P.total = r.total; P.more = r.more;
     } else P.error = errorText(r);
+    P.hold = 0;
     if (ui.tab === 'posts' && ctx.isActive()) ctx.draw(false);
+    P.fresh = false;
   }
 
   // ------------------------------------------------------------- sheets --

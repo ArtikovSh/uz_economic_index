@@ -24,6 +24,7 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font); }
+html { scrollbar-gutter: stable; }   /* a scrollbar coming and going must not resize the page */
 body { min-height: 100vh; }
 a { color: var(--primary); }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -92,7 +93,7 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px;
   background: var(--seg); border-radius: 12px; }
 .seg button { height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; padding: 0 8px; }
-.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 40, .14); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(16, 24, 40, .14); }
 .seg.compact { display: inline-grid; border-radius: 10px; }
 .seg.grid2 { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .seg.compact button { height: 30px; font-size: 13px; padding: 0 11px; border-radius: 8px; }
@@ -460,7 +461,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   background: var(--surface); border-top: 1px solid var(--line); padding: 8px 6px max(12px, env(safe-area-inset-bottom)); }
 .tabbar button { background: none; border: 0; color: var(--muted); font-size: 11px; font-weight: 500; display: flex;
   flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; }
-.tabbar button[aria-current="page"] { color: var(--primary); font-weight: 600; }
+.tabbar button[aria-current="page"] { color: var(--primary); }
 
 /* ---- wide screens ---- */
 @media (min-width: 600px) {
@@ -731,4 +732,27 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 }
 @media (prefers-reduced-motion:reduce) {
   .leader-shell *, .leader-overlay * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* ---- smooth controls (js/smooth.js): one sliding selection per segmented group; states that
+   come back re-rendered start from the old look, so these transitions run ---- */
+.seg, .leader-seg, .leader-tones { position: relative; isolation: isolate; }
+.seg-thumb { position: absolute; left: 0; top: 0; z-index: -1; border-radius: 9px; background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .14); pointer-events: none; will-change: transform;
+  transition: transform .34s cubic-bezier(.22, 1, .36, 1), width .34s cubic-bezier(.22, 1, .36, 1), height .34s cubic-bezier(.22, 1, .36, 1); }
+.seg.compact .seg-thumb { border-radius: 8px; }
+.has-thumb > button[aria-pressed="true"] { background: transparent; box-shadow: none; }
+.seg button, .leader-seg button, .leader-tones button, .tabbar button, .leader-nav button { transition: color .2s ease-out; }
+.chips button, .leader-tiles button, .cp-row, .leader-check, .ck {
+  transition: background-color .2s ease-out, border-color .2s ease-out, color .2s ease-out, box-shadow .2s ease-out; }
+.leader-switch { transition: background-color .25s ease-out; }
+.leader-switch i { transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.plist.fresh > .pcard { animation: fade .26s ease-out both; }
+.plist.fresh > .pcard:nth-child(2) { animation-delay: .04s; }
+.plist.fresh > .pcard:nth-child(3) { animation-delay: .08s; }
+.plist.fresh > .pcard:nth-child(n+4) { animation-delay: .12s; }
+@media (prefers-reduced-motion: reduce) {
+  .seg-thumb, .seg button, .leader-seg button, .leader-tones button, .chips button, .leader-tiles button, .cp-row, .leader-check, .ck,
+  .leader-switch, .leader-switch i { transition: none; }
+  .fade, .plist.fresh > .pcard { animation: none; }
 }

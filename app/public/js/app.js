@@ -4,8 +4,10 @@ import { renderContact, renderDenied, renderError, renderLogin, renderOutside, r
 import { renderAdmin } from './admin.js';
 import { renderDashboard } from './dashboard.js';
 import { renderLeader } from './leader/app.js';
+import { startSmooth } from './smooth.js';
 
 const root = document.getElementById('root');
+startSmooth(root);
 const state = { auth: null, data: null, requestOpen: false };
 let deepLink = new URLSearchParams(location.search).get('screen');   // bot buttons open ?screen=admin or =requests
 const SCREENS = {

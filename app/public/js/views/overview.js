@@ -4,6 +4,10 @@ import { num, periodLabel, signed, versus } from '../fmt.js';
 import { TYPES, series, topicsOf } from '../stats.js';
 import { dynamics, sparkBars, sparkLine } from '../charts.js';
 
+// The last trend chart: a re-rendered screen opens with it in place, so the page keeps its height
+// (and scrollbar) and the new chart is measured and drawn once, at its final width.
+let lastChart = '';
+
 export const topicName = (k) => { const s = t('topics.' + k); return s.startsWith('topics.') ? k : s; };
 export const netClass = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero');
 
@@ -115,7 +119,7 @@ export function renderOverview(ctx) {
       <span><i class="l-line"></i>${esc(t('ov.legEai'))}</span><span><i class="l-pos"></i>${esc(t('ov.legEsi'))}</span>
       ${slots.some((s) => s.empty) ? `<span><i class="l-gap"></i>${esc(t('ov.legGap'))}</span>` : ''}
     </div>
-    <div class="charts"></div>
+    <div class="charts">${lastChart}</div>
   </section>
 
   <section class="card" aria-label="${esc(t('ov.tone'))}">
@@ -160,7 +164,7 @@ export function renderOverview(ctx) {
         if (width === lastWidth || !charts.isConnected) return;
         lastWidth = width;
         if (release) release();
-        charts.innerHTML = dynamics(slots, width, { eai: t('ov.chartEai'), esi: t('ov.chartEsi') });
+        charts.innerHTML = lastChart = dynamics(slots, width, { eai: t('ov.chartEai'), esi: t('ov.chartEsi') });
         release = readOut(charts.querySelector('.dyn'), slots);
       };
       const observer = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(redraw, 150); });
