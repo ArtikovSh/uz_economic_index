@@ -86,7 +86,9 @@ def test_card_png_and_caption_languages(lang):
     assert im.format == "PNG" and im.mode == "RGB" and im.width == 1600 and 900 <= im.height <= 1050
     assert len(im.getcolors(1600 * im.height) or []) > 10
     caption = index.bot.leader_caption(data, lang)
-    assert "<b>" in caption and "39" in caption and "82%" in caption and "150" in caption
+    assert "<b>" in caption and "39" in caption and "150" in caption and " · " not in caption.split("\n", 1)[1]
+    assert "82%" not in caption                                    # the day's tone split is on the card
+    assert "82%" in index.bot.leader_caption({**data, "kind": "hafta", "end": "2026-05-31"}, lang)   # the week has none
     assert index.bot.visible_len(caption) < 1024
 
 
@@ -95,11 +97,12 @@ def test_caption_single_topic_zero_and_previous_states():
     data["topic_count"] = 1
     assert "Ko'p yozilgan mavzular" not in index.bot.leader_caption(data, "uz")
     data["change"] = 0
-    assert "oldingi kun darajasida" in index.bot.leader_caption(data, "uz")
+    assert "<b>0 ball</b>" in unescape(index.bot.leader_caption(data, "uz"))
     data["previous_mood"] = None
-    assert "xabar yo'q" in index.bot.leader_caption(data, "uz")
+    text = unescape(index.bot.leader_caption(data, "uz"))
+    assert "Oldingi kun: xabar yo'q" in text and "ball" not in text
     data["econ"] = 0
-    assert index.bot.leader_caption(data, "uz").count("\n") == 1
+    assert index.bot.leader_caption(data, "uz").count("\n") == 2  # title, "no posts", channels
 
 
 def test_leader_card_cache_by_preferences(account, monkeypatch):
@@ -135,7 +138,7 @@ def test_day_card_at_nine_week_text_at_ten(account, news, fresh_db, monkeypatch)
     assert str(row["digest_day"]) == "2026-05-03" and row["digest_week"] is None
     assert index.run_digest(monday(9))["sent"] == 0
     assert index.run_digest(monday(10))["sent"] == 1  # the leader's weekly, as a separate text
-    assert fresh_db[-1][0] == 701 and "O'tgan hafta" in unescape(fresh_db[-1][1])
+    assert fresh_db[-1][0] == 701 and "Haftalik xulosa · 27-aprel – 3-may" in unescape(fresh_db[-1][1])
     assert len([e for e in events if e[0] == "sendPhoto"]) == 1
     assert str(index.bot.user_row(index.q, 701)["digest_week"]) == "2026-04-27"
     assert index.run_digest(monday(13))["sent"] == 0
@@ -187,10 +190,8 @@ def test_daily_card_matches_mini_app_counts(account, news, fresh_db, monkeypatch
     # posts count only in the total of 7. Shares 33.3 each: the largest remainder goes to the first.
     caption = unescape(params["caption"])
     n = len(index.leader.active(index.q))
-    assert caption.startswith(f"<b>2-may, shanba · {n} ta kanal</b>\n")
-    assert "Iqtisodiy xabarlar: <b>3 ta</b> (jami 7 ta)" in caption
-    assert "Ijobiy <b>34%</b> · Neytral <b>33%</b> · Salbiy <b>33%</b>" in caption
-    assert "Kayfiyat: <b>0</b> (1-may: xabar yo'q)" in caption
+    assert caption.startswith("<b>Kunlik xulosa · 2-may, shanba</b>\nKayfiyat: <b>0</b>\nOldingi kun: xabar yo'q\n")
+    assert f"Iqtisodiy xabarlar: <b>3 ta</b> (jami 7 ta)\nKanallar: {n} ta\n" in caption
     names = [index.bot.topic_name("uz", t) for t in ("central_bank", "trade")]
     assert caption.endswith(f"Ko'p yozilgan mavzular: {names[0]} 2, {names[1]} 1")
     assert str(index.bot.user_row(index.q, 701)["digest_day"]) == "2026-05-02"
@@ -215,7 +216,9 @@ def test_leader_today_and_week_are_personal(account, news, fresh_db, monkeypatch
     method, params, files = [e for e in events if e[0] == "sendPhoto"][-1]
     assert params["chat_id"] == 701 and files and "Iqtisodiy xabarlar: <b>3 ta</b>" in params["caption"]
     index.handle_update(upd(701, "/week"))
-    assert fresh_db[-1][0] == 701 and "O'tgan hafta" in unescape(fresh_db[-1][1])
+    week_text = unescape(fresh_db[-1][1])
+    assert fresh_db[-1][0] == 701 and "Haftalik xulosa · 27-aprel – 3-may" in week_text
+    assert "Ohang: ijobiy <b>" in week_text                         # the week has no card: tones in the text
     assert len([e for e in events if e[0] == "sendPhoto"]) == 1  # the week is text
     assert index.bot.user_row(index.q, 701)["digest_day"] is None  # on demand, not the morning digest
     monkeypatch.setattr(index, "summary", lambda kind, start=None: None)

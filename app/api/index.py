@@ -200,9 +200,52 @@ def tg(method, params=None, files=None, timeout=30):
     return out["result"]
 
 
-def edit(chat_id, mid, text, kb=None):
+RICH_PAUSE = 3600                      # seconds without rich messages after Telegram refused the method
+_RICH_OFF_UNTIL = 0.0
+
+
+def _rich_refused(e):
+    """A refusal of the method itself (not of one message): stop trying it for a while."""
+    global _RICH_OFF_UNTIL
+    msg = str(e).lower()
+    if "not found" in msg or "method" in msg or "unknown" in msg:
+        _RICH_OFF_UNTIL = time.time() + RICH_PAUSE
+
+
+def send_rich(chat_id, blocks, fallback, reply_markup=None):
+    """A rich message (tables, lists: Bot API 10.1); the HTML text `fallback` when Telegram refuses
+    it, so the reply always arrives. Returns whether one of them was accepted."""
+    if not BOT_TOKEN:
+        print("SEND SKIPPED: TELEGRAM_BOT_TOKEN is empty"); return False
+    if blocks and time.time() >= _RICH_OFF_UNTIL:
+        try:
+            tg("sendRichMessage", {"chat_id": chat_id, "rich_message": {"blocks": blocks},
+                                   **({"reply_markup": reply_markup} if reply_markup else {})}, timeout=15)
+            return True
+        except botsetup.TgError as e:
+            print("sendRichMessage refused, sending text:", e)
+            if "blocked" in str(e) or "deactivated" in str(e):
+                q("update bot_users set blocked_bot=true where telegram_id=%s", (chat_id,))
+                return False
+            _rich_refused(e)
+    return send(chat_id, fallback, reply_markup=reply_markup)
+
+
+def edit(chat_id, mid, text, kb=None, blocks=None):
+    """Edit a message in place: as rich content when `blocks` are given (a rich message stays
+    rich), else as HTML text; a refused rich edit falls back to the text."""
     if not BOT_TOKEN:
         return
+    if blocks and time.time() >= _RICH_OFF_UNTIL:
+        try:
+            tg("editMessageText", {"chat_id": chat_id, "message_id": mid, "rich_message": {"blocks": blocks},
+                                   **({"reply_markup": kb} if kb else {})}, timeout=15)
+            return
+        except botsetup.TgError as e:
+            if "not modified" in str(e):
+                return
+            print("rich edit refused, editing as text:", e)
+            _rich_refused(e)
     payload = {"chat_id": chat_id, "message_id": mid, "text": text,
                "parse_mode": "HTML", "disable_web_page_preview": True}
     if kb:
@@ -499,13 +542,23 @@ def send_details(chat_id, what, ref, lang, em):
     if what == "topics":
         if not data["topics"]:
             return send(chat_id, bot.tr(lang, "no_data"))
+        if time.time() >= _RICH_OFF_UNTIL:               # a table; the card when tables are refused
+            try:
+                tg("sendRichMessage", {"chat_id": chat_id, "rich_message": {"blocks": bot.topics_rich(data, lang)}}, timeout=15)
+                return True
+            except botsetup.TgError as e:
+                print("sendRichMessage refused, sending the topics card:", e)
+                _rich_refused(e)
         return send_card(chat_id, data, lang, bot.topics_text(data, lang, em), None, topics=True)
     try:
         names = channels.titles(q)
     except psycopg.errors.UndefinedTable:
         names = channels.NAMES
     rows = bot.top_posts(q, data["start"], data["end"])
-    return send(chat_id, bot.top_text(rows, data, lang, names, post_parts, em))
+    if not rows:
+        return send(chat_id, bot.tr(lang, "no_posts"))
+    return send_rich(chat_id, bot.top_rich(rows, data, lang, names, post_parts),
+                     bot.top_text(rows, data, lang, names, post_parts, em))
 
 
 def webhook_here(host=""):
@@ -605,13 +658,13 @@ def notify_new_request(req):
     if not ADMIN_ID:
         return
     lang, em = bot.lang_of(q, {"id": int(ADMIN_ID)}), emoji()
-    name = escape(req["full_name"]) + (f" · {escape(req['organization'])}" if req.get("organization") else "")
-    who_ = f"@{escape(req['tg_username'])}" if req.get("tg_username") else escape(req.get("tg_name") or "")
-    text = (f"{bot.ic(em, 'user')}<b>{escape(bot.tr(lang, 'new_request'))}</b>\n{name} · "
-            f"{who_} · {escape(bot.tr(lang, 'reasons').get(req['reason'], ''))}")   # one line: wide as the button
+    title, facts = bot.tr(lang, "new_request"), bot.request_facts(req, lang)
+    text = bot.facts_text(title, facts, em, "user")
+    blocks = bot.r_facts(title, facts)
     if req.get("message"):
         text += f"\n\n{escape(req['message'])}"
-    send(int(ADMIN_ID), text, reply_markup=app_kb(bot.tr(lang, "requests_btn"), "requests", em, "user"))
+        blocks.append(bot.r_para(req["message"]))
+    send_rich(int(ADMIN_ID), blocks, text, reply_markup=app_kb(bot.tr(lang, "requests_btn"), "requests", em, "user"))
 
 
 def deliver_credentials(req, account, password):
@@ -645,7 +698,11 @@ def web_send_code(tg_id, code):
     """The browser sign-in code, to the Telegram account the login is bound to."""
     lang = bot.lang_of(q, {"id": tg_id})
     text = escape(bot.tr(lang, "web_code", code="\0")).replace("\0", f"<code>{code}</code>")
-    return send(tg_id, f"{text}\n\n{escape(bot.tr(lang, 'web_code_note'))}")
+    facts = [(bot.tr(lang, "f_code"), {"type": "code", "text": str(code)}), (bot.tr(lang, "f_valid"), bot.tr(lang, "valid_2m"))]
+    blocks = [bot.r_heading(bot.tr(lang, "web_code_title")),
+              bot.r_table([[k, v] for k, v in facts], numeric_from=9),
+              bot.r_para(bot.r_italic(bot.tr(lang, "web_code_note")))]
+    return send_rich(tg_id, blocks, f"{text}\n\n{escape(bot.tr(lang, 'web_code_note'))}")
 
 
 def web_notice(tg_id, agent):
@@ -653,7 +710,8 @@ def web_notice(tg_id, agent):
     lang = bot.lang_of(q, {"id": tg_id})
     when = (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%d.%m.%Y %H:%M")
     kb = {"inline_keyboard": [[bot.button(bot.tr(lang, "web_not_me"), style="danger", callback_data="web:off")]]}
-    send(tg_id, escape(bot.tr(lang, "web_signed_in", when=when, device=web.device(agent))), reply_markup=kb)
+    title, facts = bot.tr(lang, "web_signed_in"), [(bot.tr(lang, "f_time"), when), (bot.tr(lang, "f_device"), web.device(agent))]
+    send_rich(tg_id, bot.r_facts(title, facts), bot.facts_text(title, facts), reply_markup=kb)
 
 
 def handle_callback(cq):
@@ -678,12 +736,18 @@ def handle_callback(cq):
             return home(chat_id, state, acc, code, em)
         if src == "m" and state == "ok":
             on = digest_on(frm["id"])
-            return edit(chat_id, mid, bot.me_text(acc, on, code, em), me_kb(code, em, on, acc))
+            return edit(chat_id, mid, bot.me_text(acc, on, code, em), me_kb(code, em, on, acc), bot.me_rich(acc, on, code))
         return edit(chat_id, mid, f"{escape(bot.tr(code, 'lang_title'))}: {bot.LANG_NAMES[code]}")
     if data == "web:off":                                # "Bu men emasman": one's own browser sessions
         answer_cb(cq["id"])
         web.end_all(q, frm["id"])
-        return edit(chat_id, mid, escape(bot.tr(bot.lang_of(q, frm), "web_ended")))
+        lang = bot.lang_of(q, frm)
+        try:                                             # the notice stays; its button turns off (Bot API 10.3)
+            tg("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": mid, "reply_markup": {"inline_keyboard": [[
+                {"text": bot.tr(lang, "web_not_me"), "disabled": {}}]]}}, timeout=10)
+        except botsetup.TgError:
+            return edit(chat_id, mid, escape(bot.tr(lang, "web_ended")))
+        return send(chat_id, escape(bot.tr(lang, "web_ended")))
     state, acc = who(frm)
     lang = bot.lang_of(q, frm)
     if state != "ok":
@@ -700,7 +764,7 @@ def handle_callback(cq):
     if data == "me:digest":
         on = bot.toggle_digest(q, frm["id"])
         answer_cb(cq["id"], bot.tr(lang, "digest_done_on" if on else "digest_done_off"))
-        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc))
+        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc), bot.me_rich(acc, on, lang))
     answer_cb(cq["id"])
     if parts[0] == "nav":
         what = parts[1] if len(parts) > 1 else "today"
@@ -719,7 +783,7 @@ def handle_callback(cq):
                     app_kb(bot.tr(lang, "login_btn"), em=em, glyph="login"))
     if data == "me:back":
         on = digest_on(frm["id"])
-        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc))
+        return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc), bot.me_rich(acc, on, lang))
 
 
 def setup(chat_id, lang):
@@ -788,8 +852,8 @@ def handle_update(update):
         return send(chat_id, bot.tr(lang, "help"))
     if cmd == "/me":
         on = digest_on(user["id"])
-        return send(chat_id, bot.me_text(acc, on, lang, em),
-                    reply_markup=me_kb(lang, em, on, acc))
+        return send_rich(chat_id, bot.me_rich(acc, on, lang), bot.me_text(acc, on, lang, em),
+                         reply_markup=me_kb(lang, em, on, acc))
     if cmd == "/setup" and acc.get("owner"):
         return setup(chat_id, lang)
     if cmd in OLD_ADMIN_CMDS and acc.get("is_admin"):

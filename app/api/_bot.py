@@ -47,8 +47,16 @@ alter table bot_cards    enable row level security;
 T = {
     "uz": {
         "brand_tag": "O‘zbekiston iqtisodiy yangiliklar indeksi",
+        "f_login": "Login", "f_role": "Rol", "f_until": "Muddat", "f_lang": "Til", "f_digest": "Kunlik xulosa",
+        "until_x": "{x} gacha", "forever": "Muddatsiz", "on": "Yoqilgan", "off": "O‘chirilgan",
+        "f_name": "Ism-familiya", "f_org": "Departament", "f_tg": "Telegram", "f_reason": "Sabab",
+        "f_code": "Kod", "f_valid": "Amal qiladi", "valid_2m": "2 daqiqa", "f_time": "Vaqt", "f_device": "Qurilma",
+        "web_code_title": "Brauzer orqali kirish kodi",
+        "c_topic": "Mavzu", "c_posts": "Xabar", "c_week": "Hafta", "c_prev": "Oldingi", "c_change": "O‘zg.",
+        "topic_line": "{name}: {n} ta xabar, ESI {esi}",
+        "views": "{x} ming ko‘rish", "views_small": "{x} ko‘rish",
         "about": "Har kuni E’tibor (EAI) va Kayfiyat (ESI) ko‘rsatkichlari, mavzular va asosiy xabarlar.",
-        "pick": "Tilni tanlang · Выберите язык · Choose a language",
+        "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Kirish",
         "login_text": "Bot va dashboard faqat ruxsat berilgan foydalanuvchilar uchun. "
                       "Administrator bergan login va parol bilan kiring.",
@@ -61,15 +69,15 @@ T = {
         "contact_btn": "Administratorga murojaat",
         "activated": "Hisob faollashtirildi",
         "morning": "Kunlik xulosa har kuni ertalab shu yerga keladi.",
-        "login_role": "Login: {login} · Rol: {role}",
+        "login_role": "Login: {login}\nRol: {role}",
         "today": "Kunlik xulosa", "week": "Haftalik xulosa", "topics": "Mavzular", "top": "Asosiy xabarlar",
         "today_s": "Kunlik", "week_s": "Haftalik", "top_s": "Xabarlar",
         "app": "Dashboard", "open_app": "Dashboardni ochish", "admin_btn": "Admin paneli",
         "requests_btn": "Murojaatlarni ochish",
         "daily_title": "Kunlik xulosa · {d}", "weekly_title": "Haftalik xulosa · {d}",
         "eai": "E’tibor (EAI)", "esi": "Kayfiyat (ESI)", "pp": "f.b.",
-        "econ_day": "Iqtisodiy xabarlar: {e} / {n} · {c}/{t} kanal",
-        "econ_week": "Iqtisodiy xabarlar: {e} / {n} · {d}/{t} kun",
+        "econ_day": "Iqtisodiy xabarlar: {e} / {n}\nKanallar: {c} / {t}",
+        "econ_week": "Iqtisodiy xabarlar: {e} / {n}\nKunlar: {d} / {t}",
         "topics_day": "Kun mavzulari: {x}", "topics_week": "Hafta mavzulari: {x}",
         "lifted": "ESI ni ko‘targan: {x}", "pulled": "ESI ni tushirgan: {x}",
         "topics_title": "Mavzular · {d}", "topics_sub": "{n} ta iqtisodiy xabar",
@@ -94,7 +102,7 @@ T = {
         "creds_note": "Kirish uchun quyidagi tugmani bosing. Login faqat shu Telegram hisobida ishlaydi.",
         "web_code": "Brauzer orqali kirish kodi: {code}\n2 daqiqa amal qiladi.",
         "web_code_note": "Agar siz kirmayotgan bo‘lsangiz, kodni hech kimga bermang va parolni almashtiring.",
-        "web_signed_in": "Brauzerdan tizimga kirildi: {when} · {device}",
+        "web_signed_in": "Brauzerdan tizimga kirildi",
         "web_not_me": "Bu men emasman",
         "web_ended": "Barcha brauzer seanslari yopildi. Parolni almashtirish uchun administratorga murojaat qiling.",
         "rejected": "Kirish so‘rovingiz rad etildi.",
@@ -125,8 +133,16 @@ T = {
     },
     "ru": {
         "brand_tag": "Индекс экономических новостей Узбекистана",
+        "f_login": "Логин", "f_role": "Роль", "f_until": "Срок", "f_lang": "Язык", "f_digest": "Итоги дня",
+        "until_x": "до {x}", "forever": "Бессрочно", "on": "Включены", "off": "Выключены",
+        "f_name": "Имя и фамилия", "f_org": "Департамент", "f_tg": "Telegram", "f_reason": "Причина",
+        "f_code": "Код", "f_valid": "Действует", "valid_2m": "2 минуты", "f_time": "Время", "f_device": "Устройство",
+        "web_code_title": "Код для входа через браузер",
+        "c_topic": "Тема", "c_posts": "Новостей", "c_week": "Неделя", "c_prev": "Пред.", "c_change": "Изм.",
+        "topic_line": "{name}: новостей {n}, ESI {esi}",
+        "views": "{x} тыс. просмотров", "views_small": "{x} просмотров",
         "about": "Каждый день — показатели Внимание (EAI) и Настроение (ESI), темы и главные новости.",
-        "pick": "Tilni tanlang · Выберите язык · Choose a language",
+        "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Вход",
         "login_text": "Бот и дашборд доступны только авторизованным пользователям. "
                       "Войдите с логином и паролем, выданными администратором.",
@@ -139,15 +155,15 @@ T = {
         "contact_btn": "Написать администратору",
         "activated": "Аккаунт активирован",
         "morning": "Итоги дня будут приходить сюда каждое утро.",
-        "login_role": "Логин: {login} · Роль: {role}",
+        "login_role": "Логин: {login}\nРоль: {role}",
         "today": "Итоги дня", "week": "Итоги недели", "topics": "Темы", "top": "Главные новости",
         "today_s": "За день", "week_s": "За неделю", "top_s": "Новости",
         "app": "Дашборд", "open_app": "Открыть дашборд", "admin_btn": "Админ-панель",
         "requests_btn": "Открыть обращения",
         "daily_title": "Итоги дня · {d}", "weekly_title": "Итоги недели · {d}",
         "eai": "Внимание (EAI)", "esi": "Настроение (ESI)", "pp": "п.п.",
-        "econ_day": "Экономических новостей: {e} из {n} · каналов {c}/{t}",
-        "econ_week": "Экономических новостей: {e} из {n} · дней {d}/{t}",
+        "econ_day": "Экономических новостей: {e} из {n}\nКаналов: {c} из {t}",
+        "econ_week": "Экономических новостей: {e} из {n}\nДней: {d} из {t}",
         "topics_day": "Темы дня: {x}", "topics_week": "Темы недели: {x}",
         "lifted": "Подняли ESI: {x}", "pulled": "Снизили ESI: {x}",
         "topics_title": "Темы · {d}", "topics_sub": "Экономических новостей: {n}",
@@ -172,7 +188,7 @@ T = {
         "creds_note": "Нажмите кнопку ниже, чтобы войти. Логин работает только в этом аккаунте Telegram.",
         "web_code": "Код для входа через браузер: {code}\nДействует 2 минуты.",
         "web_code_note": "Если это не вы, никому не сообщайте код и смените пароль.",
-        "web_signed_in": "Выполнен вход через браузер: {when} · {device}",
+        "web_signed_in": "Выполнен вход через браузер",
         "web_not_me": "Это не я",
         "web_ended": "Все сеансы в браузере завершены. Чтобы сменить пароль, обратитесь к администратору.",
         "rejected": "Ваш запрос на доступ отклонён.",
@@ -203,8 +219,16 @@ T = {
     },
     "en": {
         "brand_tag": "Uzbekistan economic news index",
+        "f_login": "Login", "f_role": "Role", "f_until": "Valid", "f_lang": "Language", "f_digest": "Daily summary",
+        "until_x": "until {x}", "forever": "No end date", "on": "On", "off": "Off",
+        "f_name": "Full name", "f_org": "Department", "f_tg": "Telegram", "f_reason": "Reason",
+        "f_code": "Code", "f_valid": "Valid for", "valid_2m": "2 minutes", "f_time": "Time", "f_device": "Device",
+        "web_code_title": "Browser sign-in code",
+        "c_topic": "Topic", "c_posts": "Posts", "c_week": "Week", "c_prev": "Previous", "c_change": "Change",
+        "topic_line": "{name}: {n} posts, ESI {esi}",
+        "views": "{x}K views", "views_small": "{x} views",
         "about": "Every day: the Attention (EAI) and Sentiment (ESI) indicators, topics and top posts.",
-        "pick": "Tilni tanlang · Выберите язык · Choose a language",
+        "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Sign in",
         "login_text": "The bot and dashboard are for authorised users only. "
                       "Sign in with the login and password issued by the administrator.",
@@ -217,15 +241,15 @@ T = {
         "contact_btn": "Contact the administrator",
         "activated": "Account activated",
         "morning": "The daily summary will arrive here every morning.",
-        "login_role": "Login: {login} · Role: {role}",
+        "login_role": "Login: {login}\nRole: {role}",
         "today": "Daily summary", "week": "Weekly summary", "topics": "Topics", "top": "Top posts",
         "today_s": "Daily", "week_s": "Weekly", "top_s": "Top posts",
         "app": "Dashboard", "open_app": "Open dashboard", "admin_btn": "Admin panel",
         "requests_btn": "Open requests",
         "daily_title": "Daily summary · {d}", "weekly_title": "Weekly summary · {d}",
         "eai": "Attention (EAI)", "esi": "Sentiment (ESI)", "pp": "pp",
-        "econ_day": "Economic posts: {e} of {n} · channels {c}/{t}",
-        "econ_week": "Economic posts: {e} of {n} · days {d}/{t}",
+        "econ_day": "Economic posts: {e} of {n}\nChannels: {c} of {t}",
+        "econ_week": "Economic posts: {e} of {n}\nDays: {d} of {t}",
         "topics_day": "Topics of the day: {x}", "topics_week": "Topics of the week: {x}",
         "lifted": "Lifted ESI: {x}", "pulled": "Pulled ESI down: {x}",
         "topics_title": "Topics · {d}", "topics_sub": "Economic posts: {n}",
@@ -250,7 +274,7 @@ T = {
         "creds_note": "Tap the button below to sign in. The login works only in this Telegram account.",
         "web_code": "Browser sign-in code: {code}\nValid for 2 minutes.",
         "web_code_note": "If this is not you, do not share the code and change your password.",
-        "web_signed_in": "Signed in from a browser: {when} · {device}",
+        "web_signed_in": "Signed in from a browser",
         "web_not_me": "This wasn't me",
         "web_ended": "All browser sessions are closed. To change your password, contact the administrator.",
         "rejected": "Your access request was declined.",
@@ -290,7 +314,10 @@ _LEADER_TEXT = {
         "open": "Ilovani ochish", "menu": "Ilova", "more": "Batafsil — ilovada",
         "channels": "{n} ta kanal", "weekly": "O'tgan hafta, {period}",
         "econ": "Iqtisodiy xabarlar: <b>{econ} ta</b> (jami {posts} ta)",
-        "tones": "Ijobiy <b>{pos}%</b> · Neytral <b>{neu}%</b> · Salbiy <b>{neg}%</b>",
+        "tones": "Ohang: ijobiy <b>{pos}%</b>, neytral <b>{neu}%</b>, salbiy <b>{neg}%</b>",
+        "title_kun": "Kunlik xulosa", "title_hafta": "Haftalik xulosa",
+        "prev_kun": "Oldingi kun", "prev_hafta": "Oldingi hafta", "mood_l": "Kayfiyat", "change_l": "O'zgarish",
+        "points": "{x} ball", "none": "xabar yo'q", "channels_l": "Kanallar: {n} ta",
         "mood": "Kayfiyat: <b>{mood}</b>", "no_prior": " ({period}: xabar yo'q)",
         "compare_kun": ", oldingi kunga ({period}, {prior}) nisbatan <b>{change} ball</b>",
         "compare_hafta": ", oldingi haftaga ({period}, {prior}) nisbatan <b>{change} ball</b>",
@@ -308,7 +335,10 @@ _LEADER_TEXT = {
         "open": "Открыть приложение", "menu": "Приложение", "more": "Подробнее — в приложении",
         "channels": "каналов: {n}", "weekly": "Прошлая неделя, {period}",
         "econ": "Экономических новостей: <b>{econ}</b> (всего {posts})",
-        "tones": "Позитивные <b>{pos}%</b> · Нейтральные <b>{neu}%</b> · Негативные <b>{neg}%</b>",
+        "tones": "Тональность: позитивные <b>{pos}%</b>, нейтральные <b>{neu}%</b>, негативные <b>{neg}%</b>",
+        "title_kun": "Итоги дня", "title_hafta": "Итоги недели",
+        "prev_kun": "Предыдущий день", "prev_hafta": "Предыдущая неделя", "mood_l": "Настроение", "change_l": "Изменение",
+        "points": "{x} п.", "none": "новостей нет", "channels_l": "Каналов: {n}",
         "mood": "Настроение: <b>{mood}</b>", "no_prior": " ({period}: новостей нет)",
         "compare_kun": ", к предыдущему дню ({period}, {prior}) <b>{change} п.</b>",
         "compare_hafta": ", к предыдущей неделе ({period}, {prior}) <b>{change} п.</b>",
@@ -326,7 +356,10 @@ _LEADER_TEXT = {
         "open": "Open the app", "menu": "App", "more": "More in the app",
         "channels": "{n} channels", "weekly": "Last week, {period}",
         "econ": "Economic posts: <b>{econ}</b> (total {posts})",
-        "tones": "Positive <b>{pos}%</b> · Neutral <b>{neu}%</b> · Negative <b>{neg}%</b>",
+        "tones": "Tone: positive <b>{pos}%</b>, neutral <b>{neu}%</b>, negative <b>{neg}%</b>",
+        "title_kun": "Daily summary", "title_hafta": "Weekly summary",
+        "prev_kun": "Previous day", "prev_hafta": "Previous week", "mood_l": "Mood", "change_l": "Change",
+        "points": "{x} pts", "none": "no posts", "channels_l": "Channels: {n}",
         "mood": "Mood: <b>{mood}</b>", "no_prior": " ({period}: no posts)",
         "compare_kun": ", versus the previous day ({period}, {prior}) <b>{change} pts</b>",
         "compare_hafta": ", versus the previous week ({period}, {prior}) <b>{change} pts</b>",
@@ -483,31 +516,30 @@ def leader_home_text(lang, digest=True):
 
 
 def leader_caption(data, lang):
-    start, end = data["start"], data["end"]
-    if data["kind"] == "kun":
+    """A leader's day or week: a title, then one labelled fact per line (never "a · b · c")."""
+    start, end, kind = data["start"], data["end"], data["kind"]
+    if kind == "kun":
         d = date.fromisoformat(start)
         period = f"{day_label(d, lang, False)}, {_LEADER_WEEKDAYS[lang][d.weekday()]}"
     else:
-        period = tr(lang, "leader_weekly", period=range_label(start, end, lang))
-    head = f"<b>{escape(period)} · {escape(tr(lang, 'leader_channels', n=len(data['channels'])))}</b>"
+        period = range_label(start, end, lang)
+    head = f"<b>{escape(tr(lang, 'leader_title_' + kind))} · {escape(period)}</b>"
+    channels = escape(tr(lang, "leader_channels_l", n=len(data["channels"])))
     if not data["econ"]:
-        return head + "\n" + escape(tr(lang, "leader_zero"))
-    pos, neu, neg = data["shares"]
-    lines = [head,
-             tr(lang, "leader_econ", econ=num(data["econ"], lang), posts=num(data["posts"], lang)),
-             tr(lang, "leader_tones", pos=pos, neu=neu, neg=neg)]
-    mood = tr(lang, "leader_mood", mood=signed(data["mood"], lang, 0))
-    prev = data["previous_start"]
-    prev_period = (day_label(prev, lang, False) if data["kind"] == "kun"
-                   else range_label(prev, data["previous_end"], lang))
+        return "\n".join([head, escape(tr(lang, "leader_zero")), channels])
+    lines = [head, f"{escape(tr(lang, 'leader_mood_l'))}: <b>{signed(data['mood'], lang, 0)}</b>"]
+    prev = escape(tr(lang, "leader_prev_" + kind))
     if data["previous_mood"] is None:
-        mood += tr(lang, "leader_no_prior", period=escape(prev_period))
-    elif data["change"] == 0:
-        mood += tr(lang, "leader_level_" + data["kind"])
+        lines.append(f"{prev}: {escape(tr(lang, 'leader_none'))}")
     else:
-        mood += tr(lang, "leader_compare_" + data["kind"], period=escape(prev_period),
-                   prior=signed(data["previous_mood"], lang, 0), change=signed(data["change"], lang, 0))
-    lines.append(mood)
+        lines.append(f"{prev}: {signed(data['previous_mood'], lang, 0)}")
+        change = tr(lang, "leader_points", x=signed(data["change"], lang, 0) if data["change"] else "0")
+        lines.append(f"{escape(tr(lang, 'leader_change_l'))}: <b>{escape(change)}</b>")
+    lines.append(tr(lang, "leader_econ", econ=num(data["econ"], lang), posts=num(data["posts"], lang)))
+    lines.append(channels)
+    if kind == "hafta":                      # the week has no card: its tone split goes in the text
+        pos, neu, neg = data["shares"]
+        lines.append(tr(lang, "leader_tones", pos=pos, neu=neu, neg=neg))
     if data["topic_count"] > 1 and data["topics"]:
         items = ", ".join(f"{escape(topic_name(lang, row[0]))} {num(sum(row[1:]), lang)}"
                           for row in data["topics"][:3])
@@ -636,6 +668,10 @@ def caption(data, lang, em=None):
     return "\n".join(lines)
 
 
+def topic_esi(x):
+    return 100 * (x["p"] - x["g"]) / x["n"] if x["n"] else None
+
+
 def topics_text(data, lang, em=None):
     if not data or not data["topics"]:
         return tr(lang, "no_data")
@@ -643,8 +679,8 @@ def topics_text(data, lang, em=None):
     out = [ic(em, "topics") + "<b>" + escape(tr(lang, "topics_title", d=when)) + "</b>",
            escape(tr(lang, "topics_sub", n=num(data["econ"], lang))), ""]
     for x in data["topics"]:
-        esi = 100 * (x["p"] - x["g"]) / x["n"] if x["n"] else None
-        out.append(f"<b>{escape(topic_name(lang, x['t']))}</b> — {num(x['n'], lang)} · ESI {signed(esi, lang)}")
+        out.append(escape(tr(lang, "topic_line", name="\0", n=num(x["n"], lang), esi=signed(topic_esi(x), lang)))
+                   .replace("\0", f"<b>{escape(topic_name(lang, x['t']))}</b>"))
     return "\n".join(out)
 
 
@@ -662,24 +698,40 @@ def visible_len(html_text):
     return len(unescape(re.sub(r"<[^>]+>", "", html_text)).encode("utf-16-le")) // 2
 
 
+TOP_BODY = 180                         # characters of each post's text under its headline
+
+
+def views_label(v, lang):
+    """'288,9 ming ko‘rish' / '288,9 тыс. просмотров' / '288.9K views'; below a thousand as is."""
+    v = int(v or 0)
+    if v < 1000:
+        return tr(lang, "views_small", x=num(v, lang))
+    return tr(lang, "views", x=num(v / 1000, lang, 1))
+
+
+def _post_items(rows, lang, titles, parts):
+    """(link, channel name, headline, text, views label) of each post."""
+    out = []
+    for r in rows:
+        ch = str(r["channel"])
+        head, body = parts(r["raw_text"], body_limit=TOP_BODY, headline=r.get("headline"))
+        out.append((f"https://t.me/{ch.lstrip('@')}/{r['message_id']}", titles.get(ch, ch), head, body,
+                    views_label(r.get("views"), lang)))
+    return out
+
+
 def top_text(rows, data, lang, titles, parts, em=None):
-    """Each post: the channel (a link to the post), topic and tone first, then the headline in
-    bold and up to 100 characters of the text. `parts(raw)` splits a post into (headline, text).
-    Should the message outgrow Telegram's limit, the last posts lose their text first."""
+    """Each post: the headline in bold, its text, then the channel (a link to the post) and the
+    views on a line of their own. `parts(raw, body_limit, headline)` splits a post into (headline,
+    text). Should the message outgrow Telegram's limit, the last posts lose their text first."""
     if not rows:
         return tr(lang, "no_posts")
     title = ic(em, "news") + "<b>" + escape(tr(lang, "top_title", d=period_label(data, lang))) + "</b>"
     items = []
-    for i, r in enumerate(rows, 1):
-        ch = str(r["channel"])
-        link = f"https://t.me/{ch.lstrip('@')}/{r['message_id']}"
-        name = escape(titles.get(ch, ch.lstrip("@")))
-        head, body = parts(r["raw_text"], headline=r.get("headline"))
-        mark = ic(em, {"pos": "rise", "neg": "fall"}.get(r["tone"], ""))
-        meta = (f'<a href="{escape(link)}">{name}</a> · {escape(topic_name(lang, r["primary_topic"]))} · '
-                f'{mark}{escape(tr(lang, "tone")[r["tone"]])}')
-        items.append([f"\n{i}. <i>{meta}</i>\n<b>{escape(head)}</b>", f"\n{escape(body)}" if body else ""])
-    text = lambda: "\n".join([title] + [head + body for head, body in items])
+    for i, (link, name, head, body, views) in enumerate(_post_items(rows, lang, titles, parts), 1):
+        meta = f'<i><a href="{escape(link)}">{escape(name)}</a>, {escape(views)}</i>'
+        items.append([f"\n{i}. <b>{escape(head)}</b>", f"\n{escape(body)}" if body else "", f"\n{meta}"])
+    text = lambda: "\n".join([title] + ["".join(item) for item in items])
     for item in reversed(items):
         if visible_len(text()) <= TG_TEXT_LIMIT:
             break
@@ -713,17 +765,102 @@ def home_text(lang, em=None):
             f"{ic(em, 'bell')}{escape(tr(lang, 'morning'))}")
 
 
-def me_text(acc, digest, lang, em=None):
-    # short facts share a line: Telegram sizes the message by its longest line, and a narrow
-    # message leaves the buttons under it wider than the message
-    lines = [f"{ic(em, 'user')}<b>{escape(tr(lang, 'me_title'))}</b>"]
+def me_facts(acc, digest, lang):
+    """/me as (label, value) pairs, one fact each."""
     if acc.get("owner"):
-        lines.append(escape(tr(lang, "me_owner")))
+        facts = [(tr(lang, "f_role"), tr(lang, "me_owner"))]
     else:
-        lines.append(tr(lang, "me_login", x=f"<code>{escape(acc['login'])}</code>") + " · "
-                     + escape(tr(lang, "me_role", x=tr(lang, "roles").get(acc["role"], acc["role"]))))
         until = acc.get("expires_at")
-        lines.append(escape(tr(lang, "me_until", x=until.strftime("%d.%m.%Y")) if until else tr(lang, "me_forever")))
-    lines.append(escape(tr(lang, "lang_title")) + ": " + LANG_NAMES[lang] + " · "
-                 + ic(em, "bell") + escape(tr(lang, "digest_on" if digest else "digest_off")))
+        facts = [(tr(lang, "f_login"), acc["login"]),
+                 (tr(lang, "f_role"), tr(lang, "roles").get(acc["role"], acc["role"])),
+                 (tr(lang, "f_until"), tr(lang, "until_x", x=until.strftime("%d.%m.%Y")) if until else tr(lang, "forever"))]
+    return facts + [(tr(lang, "f_lang"), LANG_NAMES[lang]), (tr(lang, "f_digest"), tr(lang, "on" if digest else "off"))]
+
+
+def me_text(acc, digest, lang, em=None):
+    """/me as text (when a rich message cannot be sent): one labelled fact per line."""
+    lines = [f"{ic(em, 'user')}<b>{escape(tr(lang, 'me_title'))}</b>"]
+    for k, v in me_facts(acc, digest, lang):
+        v = f"<code>{escape(v)}</code>" if k == tr(lang, "f_login") else escape(v)
+        lines.append(f"{escape(k)}: {v}")
     return "\n".join(lines)
+
+
+def request_facts(req, lang):
+    who = f"@{req['tg_username']}" if req.get("tg_username") else (req.get("tg_name") or "")
+    facts = [(tr(lang, "f_name"), req["full_name"])]
+    if req.get("organization"):
+        facts.append((tr(lang, "f_org"), req["organization"]))
+    if who:
+        facts.append((tr(lang, "f_tg"), who))
+    return facts + [(tr(lang, "f_reason"), tr(lang, "reasons").get(req["reason"], ""))]
+
+
+def facts_text(title, facts, em=None, icon=None, note=None):
+    """A title, then each (label, value) on its own line; an optional note in italics."""
+    lines = [f"{ic(em, icon)}<b>{escape(title)}</b>"] + [f"{escape(k)}: {escape(str(v))}" for k, v in facts]
+    return "\n".join(lines) + (f"\n\n<i>{escape(note)}</i>" if note else "")
+
+
+# ------------------------------------------------------- rich messages -------
+# Bot API 10.1: tables, lists and expandable quotes as blocks. index.send_rich() sends them and
+# falls back to the text version when Telegram refuses (an older server, a client without them).
+def r_bold(x):
+    return {"type": "bold", "text": x}
+
+
+def r_italic(x):
+    return {"type": "italic", "text": x}
+
+
+def r_link(x, url):
+    return {"type": "url", "text": x, "url": url}
+
+
+def r_para(x):
+    return {"type": "paragraph", "text": x}
+
+
+def r_heading(x, size=3):
+    return {"type": "heading", "text": x, "size": size}
+
+
+def r_cell(x, header=False, align="left"):
+    return {"text": x, "is_header": header, "align": align, "valign": "middle"}
+
+
+def r_table(rows, header=None, numeric_from=1):
+    """A table: an optional header row, then the rows; columns from `numeric_from` on are right-aligned."""
+    al = lambda i: "right" if i >= numeric_from else "left"
+    cells = [[r_cell(h, True, al(i)) for i, h in enumerate(header)]] if header else []
+    cells += [[r_cell(v, False, al(i)) for i, v in enumerate(row)] for row in rows]
+    return {"type": "table", "cells": cells, "is_compact": True}
+
+
+def r_facts(title, facts, note=None):
+    """A title and a two-column table of (label, value); an optional note under it."""
+    rows = [[k, r_bold(str(v))] for k, v in facts]
+    blocks = [r_heading(title), r_table(rows, numeric_from=9)]
+    return blocks + ([r_para(r_italic(note))] if note else [])
+
+
+def me_rich(acc, digest, lang):
+    return r_facts(tr(lang, "me_title"), me_facts(acc, digest, lang))
+
+
+def topics_rich(data, lang):
+    head = [tr(lang, "c_topic"), tr(lang, "c_posts"), "ESI"]
+    rows = [[topic_name(lang, x["t"]), num(x["n"], lang), signed(topic_esi(x), lang)] for x in data["topics"]]
+    return [r_heading(tr(lang, "topics_title", d=period_label(data, lang))),
+            r_para(tr(lang, "topics_sub", n=num(data["econ"], lang))),
+            r_table(rows, head)]
+
+
+def top_rich(rows, data, lang, titles, parts):
+    """The top posts as a numbered list: headline, text, then the channel (linked) and views."""
+    items = []
+    for i, (link, name, head, body, views) in enumerate(_post_items(rows, lang, titles, parts), 1):
+        blocks = [r_para(r_bold(head))] + ([r_para(body)] if body else [])
+        blocks.append(r_para(r_italic([r_link(name, link), f", {views}"])))
+        items.append({"blocks": blocks, "type": "1", "value": i})
+    return [r_heading(tr(lang, "top_title", d=period_label(data, lang))), {"type": "list", "items": items}]
