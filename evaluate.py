@@ -14,6 +14,11 @@ With EVAL_MONTH=YYYY-MM it checks the current rules on a stored month instead, b
 month is labelled again: the posts a review found mislabelled + a fixed sample of the month
 (by stored outcome) are labelled once more, at the pipeline's reasoning effort, and set
 against the stored labels in eval/compare_<month>.csv and eval/COMPARE_<month>.md.
+
+With EVAL_REVIEW=<file in eval/> it scores every reasoning effort in EVAL_EFFORTS against a
+full hand review: all posts the review found mislabelled + EVAL_SIZE posts of the same days it
+found right. The truth is the stored label (hand corrections applied) with the review's topic
+fixes on top. Output: eval/review_<effort>.csv and eval/REVIEW.md.
 """
 import os
 import sys
@@ -25,6 +30,7 @@ import pandas as pd
 
 import config
 import llm_classifier as lc
+from corrections import MANUAL
 from gold_set import GOLD, outcome
 from indicator import has_ad_marker
 from store import load_ledger, load_pending
@@ -39,6 +45,7 @@ PRICES = {"gpt-6-luna": (0.10, 0.50), "gpt-5-mini": (0.25, 2.00)}   # $ per 1M t
 LABELS = ["is_ad", "is_digest", "is_economic", "is_foreign", "primary_topic",
           "sentiment", "headline"]
 MONTH = os.getenv("EVAL_MONTH", "").strip()
+REVIEW = os.getenv("EVAL_REVIEW", "").strip()
 # per stored outcome: how many posts of the month to check again
 STRATA = {"reklama": 70, "boshqa": 150, "iqt+": 60, "iqt0": 45, "iqt-": 45}
 # posts the review of 2026-01 found mislabelled (channel, local time): ads that are news,
@@ -137,6 +144,75 @@ def compare(model):
     return 0 if ok.any() else 1
 
 
+def review_sample(path):
+    """The reviewed days: every flagged post, then SIZE posts the review left as they were."""
+    flags = pd.read_csv(path, dtype=str)
+    flags["message_id"] = flags["message_id"].astype(int)
+    days = sorted(flags["day"].unique())
+    ledger = load_ledger()
+    m = ledger[ledger["date_local"].astype(str).str[:10].isin(days)].copy()
+    m = m[m["raw_text"].fillna("").astype(str).str.strip() != ""]
+    m["message_id"] = m["message_id"].astype(int)
+    key = list(zip(m["channel"].astype(str), m["message_id"]))
+    flagged = set(zip(flags["channel"], flags["message_id"]))
+    hand = m["label_model"].astype(str).str.endswith(MANUAL)       # the review changed its outcome
+    m["set"] = ["index" if h else "topic" if k in flagged else "clean" for k, h in zip(key, hand)]
+    clean = m[m["set"] == "clean"]
+    m = pd.concat([m[m["set"] != "clean"],
+                   clean.sample(n=min(SIZE, len(clean)), random_state=SEED)])
+    m["truth"] = m.apply(stored_outcome, axis=1)
+    topic = flags[flags["field"] == "topic"].set_index(["channel", "message_id"])["new"].to_dict()
+    m["truth_topic"] = [topic.get((c, i), t) for c, i, t in
+                        zip(m["channel"], m["message_id"], m["primary_topic"])]
+    return pd.DataFrame({
+        "set": m["set"], "channel": m["channel"].astype(str), "message_id": m["message_id"],
+        "date": m["date_local"].astype(str), "text": m["raw_text"].astype(str).str[:config.LLM_MAX_CHARS],
+        "truth": m["truth"], "truth_topic": m["truth_topic"],
+    }).reset_index(drop=True)
+
+
+def review(model):
+    """Every effort of EFFORTS against the hand review in REVIEW."""
+    df = review_sample(os.path.join(OUT, REVIEW))
+    nf, nt = int((df["set"] == "index").sum()), int((df["set"] == "topic").sum())
+    nc = int((df["set"] == "clean").sum())
+    print(f"--- review {REVIEW}: {nf} + {nt} flagged, {nc} clean posts", flush=True)
+    lines = [f"# Reasoning effort taqqoslash: {REVIEW} — {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", "",
+             f"Model `{model}`. Indeks natijasi qo'lda tuzatilgan {nf} ta post, faqat mavzusi xato {nt} ta post, "
+             f"to'g'ri deb topilgan {nc} ta post.", "",
+             "| Effort | Tuzatilganlar: indeks to'g'ri | To'g'rilar buzildi | Mavzu to'g'ri (iqt.) "
+             "| Javob yo'q | 1 000 post narxi | O'rtacha javob |",
+             "|---|---|---|---|---|---|---|"]
+    price = PRICES.get(model)
+    for effort in EFFORTS:
+        lc.OPENAI_REASONING_EFFORT = effort
+        out, stats = label(df, model)
+        ok = out["outcome"].notna()
+        out.loc[ok & out["text"].apply(has_ad_marker), "outcome"] = "reklama"
+        out["right"] = ok & (out["outcome"] == out["truth"])
+        econ = ok & out["truth"].str.startswith("iqt") & out["outcome"].fillna("").str.startswith("iqt")
+        out["topic_right"] = econ & (out["primary_topic"] == out["truth_topic"])
+        out.to_csv(os.path.join(OUT, f"review_{effort}.csv"), index=False, encoding="utf-8",
+                   lineterminator="\n")
+        fl = ok & (out["set"] == "index")
+        cl = ok & (out["set"] == "clean")
+        t_in, t_out = sum(s["tokens"][0] for s in stats), sum(s["tokens"][1] for s in stats)
+        cost = (t_in * price[0] + t_out * price[1]) / 1e6 if price else float("nan")
+        secs = [s["seconds"] for s in stats if not s["error"]]
+        lines.append(f"| {effort} | {int(out[fl]['right'].sum())}/{int(fl.sum())} "
+                     f"| {int((~out[cl]['right']).sum())}/{int(cl.sum())} "
+                     f"| {int(out['topic_right'].sum())}/{int(econ.sum())} | {int((~ok).sum())} "
+                     f"| ${1000 * cost / max(1, ok.sum()):.2f} "
+                     f"| {sum(secs) / len(secs):.0f} s |" if secs else f"| {effort} | ishlamadi | | | | | |")
+        print(lines[-1], flush=True)
+    lines += ["", "Ustunlar: qo'lda tuzatilgan postlardan nechtasi indeks uchun to'g'ri natija oldi "
+              "(reklama / boshqa / iqt+ / iqt0 / iqt-); to'g'ri deb topilganlardan nechtasi endi boshqacha; "
+              "ikkalasida ham iqtisodiy postlarda mavzu mos kelgani."]
+    with open(os.path.join(OUT, "REVIEW.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines))
+    return 0
+
+
 def tokens(usage):
     """(input, output incl. reasoning, reasoning) tokens of one reply."""
     u = usage or {}
@@ -213,6 +289,8 @@ def summary(name, model, df, stats):
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     model = lc.candidate_models(None)[0]
+    if REVIEW:
+        return review(model)
     if MONTH:
         return compare(model)
     df = sample()

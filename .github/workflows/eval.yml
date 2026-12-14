@@ -13,6 +13,14 @@ on:
         description: "Oy (masalan 2026-01): yangi qoidalarni shu oy namunasida eskisi bilan solishtirish. Bo'sh: odatiy baholash"
         required: false
         default: ""
+      review:
+        description: "eval/ dagi qo'lda tekshiruv fayli (masalan review_2026-12-03_07.csv): reasoning effortlarni shunga qarab solishtirish"
+        required: false
+        default: ""
+      efforts:
+        description: "Solishtiriladigan reasoning effortlar, vergul bilan"
+        required: false
+        default: "low,medium"
 
 permissions:
   contents: write               # commit eval/
@@ -24,7 +32,7 @@ concurrency:
 jobs:
   eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -40,6 +48,8 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
           EVAL_MONTH: ${{ inputs.month }}
+          EVAL_REVIEW: ${{ inputs.review }}
+          EVAL_EFFORTS: ${{ inputs.efforts }}
         run: python evaluate.py
 
       - name: Commit the results

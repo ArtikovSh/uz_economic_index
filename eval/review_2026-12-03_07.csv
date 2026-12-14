@@ -1,0 +1,101 @@
+channel,message_id,day,field,old,new,rule,headline
+@uzbekistanofficial,123844,2026-12-03,economic,1,0,Step 3: a retailer's own bonus promotion (ad) is not economic news; identical copies labelled economic=0,YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@uzbekistanofficial,123844,2026-12-03,topic,prices_inflation,non_economic,Step 5: non_economic iff economic=false (store promo is not a price-level change),YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@uzbekistanofficial,123844,2026-12-03,sentiment,0.3,0.0,Step 6D: economic=false -> sentiment 0.0,YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@shopirlar,127312,2026-12-03,economic,1,0,Step 3: a retailer's own bonus promotion (ad) is not economic news; identical copies labelled economic=0,YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@shopirlar,127312,2026-12-03,topic,prices_inflation,non_economic,Step 5: non_economic iff economic=false (store promo is not a price-level change),YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@shopirlar,127312,2026-12-03,sentiment,0.3,0.0,Step 6D: economic=false -> sentiment 0.0,YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@qoraxabar,178546,2026-12-03,economic,1,0,Step 3: a retailer's own bonus promotion (ad) is not economic news; identical copies labelled economic=0,YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@qoraxabar,178546,2026-12-03,topic,prices_inflation,non_economic,Step 5: non_economic iff economic=false (store promo is not a price-level change),YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@qoraxabar,178546,2026-12-03,sentiment,0.3,0.0,Step 6D: economic=false -> sentiment 0.0,YANGI YIL SIMFONIYASI! Barcha mahsulotlar uchun BONUSLAR!
+@uzdaily,89295,2026-12-03,topic,construction_realty,energy_utility,Step 5: nuclear power plant site is an energy project -> energy_utility,Эксперты МАГАТЭ посетили площадку строительства АЭС в Джизаке
+@spotuz,41467,2026-12-03,economic,1,0,"Step 3: main subject is cybersecurity/encryption standards, not economic","Apple, Google, OpenAI и другие компании призвали срочно перейти на новые стандарты шифрования"
+@spotuz,41467,2026-12-03,topic,business,non_economic,Step 5: non_economic iff economic=false,"Apple, Google, OpenAI и другие компании призвали срочно перейти на новые стандарты шифрования"
+@daryouz_dunyo_yangilillar_uz,154024,2026-12-03,economic,0,1,Step 3: fares and fare systems are economic (free metro/bus transfer for suburban-train passengers),Электропоезд йўловчилари метро ёки автобусдан бепул фойдаланиши мумкин
+@daryouz_dunyo_yangilillar_uz,154024,2026-12-03,topic,non_economic,transport,Step 5: transport reforms and fare systems -> transport (cf. metro distance-fare example),Электропоезд йўловчилари метро ёки автобусдан бепул фойдаланиши мумкин
+@daryouz_dunyo_yangilillar_uz,154024,2026-12-03,sentiment,0.0,0.3,Step 6B: lower cost for passengers / support measure -> positive,Электропоезд йўловчилари метро ёки автобусдан бепул фойдаланиши мумкин
+@oblakouz,32431,2026-12-03,sentiment,-0.6,0.0,Step 6D: is_foreign=true -> sentiment 0.0,Биткоин рухнул до $51 000 и обновила минимум за два года
+@kunuzofficial,176344,2026-12-03,economic,1,0,Step 3: digest headline items are crime/local scandals; main subject not economic,Хонандани ҳайдаган шахснинг қамалиши ва бахила можаросига якун — маҳаллий дайжест
+@kunuzofficial,176344,2026-12-03,topic,labour_income,non_economic,Step 5: non_economic iff economic=false,Хонандани ҳайдаган шахснинг қамалиши ва бахила можаросига якун — маҳаллий дайжест
+@uzdaily,89343,2026-12-03,economic,1,0,"Step 3: smuggling seizure is crime/enforcement, not economic",В Узбекистане пресекли ввоз 6360 пачек табачной продукции
+@uzdaily,89343,2026-12-03,topic,trade,non_economic,Step 5: non_economic iff economic=false,В Узбекистане пресекли ввоз 6360 пачек табачной продукции
+@xushnudbek,35384,2026-12-03,economic,0,1,Step 3: buses bought for carriers / new intercity route is economic transport,Buxoro va Andijonga 39 ta yangi avtobus olib kelindi
+@xushnudbek,35384,2026-12-03,topic,non_economic,transport,Step 5: new buses for carriers -> transport,Buxoro va Andijonga 39 ta yangi avtobus olib kelindi
+@xushnudbek,35384,2026-12-03,sentiment,0.0,0.4,Step 6B: new vehicles/service launched -> positive,Buxoro va Andijonga 39 ta yangi avtobus olib kelindi
+@oper_uz,133995,2026-12-03,topic,banking_finance,business,"Step 5: internet provider/eSIM service is business, not banking",Уйингизга қайси интернет провайдерини улаш мумкин? 1 дақиқада билиб олинг!
+@uzdaily,89349,2026-12-03,economic,1,0,Step 3: diplomacy without concrete economic content (visa-free for diplomatic passports),Узбекистан и Черногория отменили визы для владельцев дипломатических паспортов
+@uzdaily,89349,2026-12-03,topic,trade,non_economic,Step 5: economic=false -> non_economic,Узбекистан и Черногория отменили визы для владельцев дипломатических паспортов
+@uzdaily,89349,2026-12-03,sentiment,0.3,0.0,Step 6D: economic=false -> 0.0,Узбекистан и Черногория отменили визы для владельцев дипломатических паспортов
+@daryouz_dunyo_yangilillar_uz,154053,2026-12-03,is_foreign,0,1,"Step 4: Musk/Forbes wealth story, no Uzbek party",Илон Маск миллиардерлар рейтингидаги ўзига энг яқин учта рақибининг умумий бойлиги
+@oper_uz,134013,2026-12-04,economic,1,0,"STEP 3: consumer tech feature tip (everyday how-to), not Uzbek economy; also foreign",Телеграмда янги функция пайдо бўлибди.
+@oper_uz,134013,2026-12-04,topic,business,non_economic,STEP 5: non_economic iff economic=false,Телеграмда янги функция пайдо бўлибди.
+@oper_uz,134013,2026-12-04,sentiment,0.3,0.0,STEP 6D: economic=false or is_foreign=true -> 0.0,Телеграмда янги функция пайдо бўлибди.
+@oblakouz,32447,2026-12-04,is_foreign,1,0,Step 4: Mediapark is an Uzbek retailer advertising in Uzbekistan; direct Uzbek party,ЭТА НОЧЬ — ВРЕМЯ ПОКУПОК НА ОСОБЫХ УСЛОВИЯХ!
+@qalampir,169291,2026-12-04,is_foreign,0,1,"Step 4: Musk on global threats to humanity; happens abroad, no Uzbek party",Маск инсоният келажагига таҳдид солувчи омиллар ҳақида гапирди
+@daryo,139875,2026-12-04,sentiment,0.3,-0.4,Step 6B: cashback kept only for cash payments = benefit cut for card purchases -> negative,O‘zbekistonda 1 foizli keshbek faqat naqd to‘lovlar uchun saqlanib qolishi mumkin
+@uzdaily,89397,2026-12-04,topic,macro,energy_utility,"Step 5: production of electricity is energy_utility, not macro",В Узбекистане за день выработали 269 млн кВт·ч электроэнергии
+@kunuzofficial,176370,2026-12-04,is_foreign,0,1,"Step 4: digest of world news only, no Uzbek party",Кремл ишонган «стенограмма» ва Саудияда ҳалок бўлган суриялик қўмондон – кун дайжести
+@qoraxabar,178663,2026-12-04,is_ad,1,0,"Step 1: no company, product, contacts or call to buy; viral 'share with relatives' post (same text in @shopirlar 127435 labelled not ad)","Хитойда чегирма, шимлар 1 доллар. Оёқ кийим Nike лар 2 доллар экан"
+@qoraxabar,178663,2026-12-04,economic,1,0,"Step 3: human-interest curiosity about cheap clothes in China, no Uzbek economic subject","Хитойда чегирма, шимлар 1 доллар. Оёқ кийим Nike лар 2 доллар экан"
+@qoraxabar,178663,2026-12-04,topic,business,non_economic,Step 5: non_economic iff economic=false,"Хитойда чегирма, шимлар 1 доллар. Оёқ кийим Nike лар 2 доллар экан"
+@oper_uz,134087,2026-12-05,is_foreign,0,1,"Step 4: world Bitcoin price, no Uzbek party -> is_foreign=true",BITCOIN ҚУЛАМОҚДА - Bitcoin нархи 43 000 доллардан пастга тушиб кетди
+@oper_uz,134087,2026-12-05,sentiment,-0.5,0.0,Step 6D: is_foreign=true -> sentiment 0.0,BITCOIN ҚУЛАМОҚДА - Bitcoin нархи 43 000 доллардан пастга тушиб кетди
+@qoraxabar,178688,2026-12-05,is_foreign,0,1,"Step 4: world Bitcoin price, no Uzbek party -> is_foreign=true",BITCOIN ҚИЙМАТИ КЕСКИН ПАСАЙМОҚДА!
+@qoraxabar,178688,2026-12-05,sentiment,-0.5,0.0,Step 6D: is_foreign=true -> sentiment 0.0,BITCOIN ҚИЙМАТИ КЕСКИН ПАСАЙМОҚДА!
+@shopirlar,127455,2026-12-05,is_foreign,0,1,"Step 4: world Bitcoin price, no Uzbek party -> is_foreign=true",BITCOIN ҚУЛАМОҚДА - Bitcoin нархи 42 000 доллардан пастга тушиб кетди
+@shopirlar,127455,2026-12-05,sentiment,-0.5,0.0,Step 6D: is_foreign=true -> sentiment 0.0,BITCOIN ҚУЛАМОҚДА - Bitcoin нархи 42 000 доллардан пастга тушиб кетди
+@daryo,139927,2026-12-05,is_foreign,1,0,Step 4: Russian rules for (Uzbek) labour migrants are not foreign,Rossiyada mehnat migrantlari 2027-yildan boshlab o‘zi va oilasining har bir a’zo
+@daryo,139927,2026-12-05,sentiment,0.0,-0.4,Step 6B/A: new mandatory payment for migrants (fee up) -> negative,Rossiyada mehnat migrantlari 2027-yildan boshlab o‘zi va oilasining har bir a’zo
+@daryouz_dunyo_yangilillar_uz,154186,2026-12-05,is_foreign,1,0,Step 4: Russian rules for (Uzbek) labour migrants are not foreign,Россияда меҳнат мигрантлари 2027-йилдан бошлаб ўзи ва оиласининг ҳар бир аъзоси 
+@daryouz_dunyo_yangilillar_uz,154186,2026-12-05,sentiment,0.0,-0.4,Step 6B/A: new mandatory payment for migrants (fee up) -> negative,Россияда меҳнат мигрантлари 2027-йилдан бошлаб ўзи ва оиласининг ҳар бир аъзоси 
+@qalampir,169371,2026-12-05,is_foreign,1,0,Step 4: Russian rules for (Uzbek) labour migrants are not foreign,Россияда мигрантлар оила аъзолари учун ҳам аванс тўлайди
+@qalampir,169371,2026-12-05,sentiment,0.0,-0.4,Step 6B/A: new mandatory payment for migrants (fee up) -> negative,Россияда мигрантлар оила аъзолари учун ҳам аванс тўлайди
+@uzbekistanofficial,123945,2026-12-05,topic,fiscal,energy_utility,"Step 5: utility (electricity/water) payment rule, not taxes/budget; same story labelled energy_utility elsewhere",2027 йил 1 январдан бошлаб сувдан қарзингиз бўлса электрга тўлов қилолмайсиз
+@oper_uz,134129,2026-12-06,is_foreign,1,0,Step 4: Russian rules for (Uzbek) labour migrants have a direct Uzbek party; cf. migrant-patent example,Россияда меҳнат мигрантлари 2027 йилдан бошлаб ўзи ва оиласининг ҳар бир аъзоси учун аванс тўлайди
+@oper_uz,134129,2026-12-06,sentiment,0.0,-0.4,Step 6B/D: new mandatory payment for migrants = cost rise for Uzbek migrants -> negative,Россияда меҳнат мигрантлари 2027 йилдан бошлаб ўзи ва оиласининг ҳар бир аъзоси учун аванс тўлайди
+@daryo,139951,2026-12-06,economic,1,0,Step 3: aid Uzbekistan provides abroad / diplomacy is not economic,Oʻzbekiston 2028-yildan Xalqaro taraqqiyot uyushmasining donor mamlakatlari qatoriga qoʻshiladi
+@daryo,139951,2026-12-06,topic,trade,non_economic,Step 5: economic=false -> non_economic,Oʻzbekiston 2028-yildan Xalqaro taraqqiyot uyushmasining donor mamlakatlari qatoriga qoʻshiladi
+@daryo,139951,2026-12-06,sentiment,-0.4,0.0,Step 6D: economic=false -> 0.0,Oʻzbekiston 2028-yildan Xalqaro taraqqiyot uyushmasining donor mamlakatlari qatoriga qoʻshiladi
+@gazetauz,66199,2026-12-06,economic,1,0,Step 3: aid Uzbekistan provides abroad / diplomacy is not economic,Узбекистан с 2028 года намерен стать страной-донором Международной ассоциации развития (IDA)
+@gazetauz,66199,2026-12-06,topic,fiscal,non_economic,Step 5: economic=false -> non_economic,Узбекистан с 2028 года намерен стать страной-донором Международной ассоциации развития (IDA)
+@gazetauz,66199,2026-12-06,sentiment,-0.4,0.0,Step 6D: economic=false -> 0.0,Узбекистан с 2028 года намерен стать страной-донором Международной ассоциации развития (IDA)
+@kunuzofficial,176415,2026-12-06,economic,1,0,"Step 3: human-interest story about a farming family, not economic news",Адирда яшаётган оила: Сўхда бир кун
+@kunuzofficial,176415,2026-12-06,topic,macro,non_economic,Step 5: economic=false -> non_economic,Адирда яшаётган оила: Сўхда бир кун
+@kunuzofficial,176415,2026-12-06,sentiment,0.4,0.0,Step 6D: economic=false -> 0.0,Адирда яшаётган оила: Сўхда бир кун
+@uzdaily,89436,2026-12-06,economic,1,0,Step 3: birthday congratulation = diplomacy without concrete economic content,Мирзиёев поздравил Жапарова с днём рождения
+@uzdaily,89436,2026-12-06,topic,business,non_economic,Step 5: economic=false -> non_economic,Мирзиёев поздравил Жапарова с днём рождения
+@uzdaily,89436,2026-12-06,sentiment,0.2,0.0,Step 6D: economic=false -> 0.0,Мирзиёев поздравил Жапарова с днём рождения
+@spotuz,41518,2026-12-06,is_digest,1,0,Step 2: one subject (Saxo Bank 2027 forecasts) listing items is not a digest,"Отставка Трампа, запрет на вождение и нулевая инфляция: «шокирующие прогнозы» Saxo на 2027 год"
+@oblakouz,32513,2026-12-06,economic,1,0,"Step 3: everyday how-to (unlocking a gas meter), not economic news","Сохраните: инструкция как разблокировать счётчик газа, если он отключился из-за нул"
+@oblakouz,32513,2026-12-06,topic,energy_utility,non_economic,Step 5: topic non_economic iff economic=false,"Сохраните: инструкция как разблокировать счётчик газа, если он отключился из-за нул"
+@uzdaily,89437,2026-12-06,topic,macro,energy_utility,"Step 5: production of electricity is energy_utility, not macro","Выработка электроэнергии в Узбекистане 5 декабря выросла на 4,6%"
+@platformauzb,19238,2026-12-07,economic,0,1,Step 3: main subject is queues at methane stations (gas supply shortage) - energy supply is economic,"Улуғбек Қосимов: ""Электромобилга ўтмасак, қийналиб юраверамиз"""
+@platformauzb,19238,2026-12-07,topic,non_economic,energy_utility,Step 5: gas/fuel supply -> energy_utility (same story labelled so in other channels),"Улуғбек Қосимов: ""Электромобилга ўтмасак, қийналиб юраверамиз"""
+@platformauzb,19238,2026-12-07,sentiment,0.0,-0.3,Step 6B: shortages/queues -> negative; post mocks the hokim advice,"Улуғбек Қосимов: ""Электромобилга ўтмасак, қийналиб юраверамиз"""
+@gazetauz,66205,2026-12-07,economic,1,0,diplomacy without concrete economic content is not economic (STEP 3),Президент Узбекистана по приглашению президента США 14−15 декабря примет участие в саммите G20
+@gazetauz,66205,2026-12-07,topic,business,non_economic,economic=false -> non_economic (STEP 5),Президент Узбекистана по приглашению президента США 14−15 декабря примет участие в саммите G20
+@gazetauz,66205,2026-12-07,sentiment,0.3,0.0,economic=false -> 0.0 (STEP 6D),Президент Узбекистана по приглашению президента США 14−15 декабря примет участие в саммите G20
+@daryo,139985,2026-12-07,economic,1,0,diplomacy without concrete economic content is not economic (STEP 3),Shavkat Mirziyoyev Donald Trampning taklifiga binoan G20 sammitida ishtirok etadi
+@daryo,139985,2026-12-07,topic,macro,non_economic,economic=false -> non_economic (STEP 5),Shavkat Mirziyoyev Donald Trampning taklifiga binoan G20 sammitida ishtirok etadi
+@oblakouz,32528,2026-12-07,economic,1,0,diplomacy without concrete economic content is not economic (STEP 3),Шавкат Мирзиёев посетит Майами с рабочим визитом для участия в саммите G20 в США
+@oblakouz,32528,2026-12-07,topic,business,non_economic,economic=false -> non_economic (STEP 5),Шавкат Мирзиёев посетит Майами с рабочим визитом для участия в саммите G20 в США
+@oblakouz,32528,2026-12-07,sentiment,0.3,0.0,economic=false -> 0.0 (STEP 6D),Шавкат Мирзиёев посетит Майами с рабочим визитом для участия в саммите G20 в США
+@daryo,139989,2026-12-07,topic,labour_income,banking_finance,"main fact is cheaper/interest-free loans for farmers: banks and credit, not wages/employment (STEP 5)",O‘zbekistonda yuqori hosildorlikka erishgan paxta yetishtiruvchilarga foizsiz kredit olish imkoniyati yaratiladi
+@xushnudbek,35422,2026-12-07,topic,macro,fiscal,main fact is a state subsidy (diesel cost compensation) as the measure -> fiscal (STEP 5 order rule 3),Paxta va ğalla yetiştiruvçi fermerlarga har bir tonna dizel yoqilğisi uçun sarflangan mablağning 3 million
+@daryouz_dunyo_yangilillar_uz,154314,2026-12-07,sentiment,0.4,0.0,"Step 6C: explanation of an existing tax procedure (how to reclaim income tax), no new measure -> 0.0",Контракт тўловига кетган 12% даромад солиғини масофадан қайтариб олиш усули
+@qoraxabar,178823,2026-12-07,sentiment,0.4,0.0,"Step 6C: explanation of an existing tax procedure (how to reclaim income tax), no new measure -> 0.0",Контракт тўловига кетган 12% даромад солиғини масофадан қайтариб олиш усули
+@uzbekistanofficial,124026,2026-12-07,sentiment,0.4,0.0,"Step 6C: explanation of an existing tax procedure (how to reclaim income tax), no new measure -> 0.0",Контракт тўловига кетган 12% даромад солиғини масофадан қайтариб олиш усули
+@qalampir,169455,2026-12-07,is_foreign,1,0,Step 4: Uzbek citizen (national team player Rakhmonaliev) is a direct Uzbek party,Россия жамоаси Раҳмоналиев учун 7 млн евро таклиф қилди
+@uzbekistanofficial,124033,2026-12-07,economic,1,0,"Step 3: main subject is a scientific breeding achievement in Kazakhstan, not economic",Қозоғистонда 16 йиллик меҳнат натижасида янги от зоти яратилди
+@uzbekistanofficial,124033,2026-12-07,topic,macro,non_economic,Step 5: non_economic iff economic=false,Қозоғистонда 16 йиллик меҳнат натижасида янги от зоти яратилди
+@shopirlar,127596,2026-12-07,economic,0,1,Step 3: privatisation of agricultural land is an economic reform,Қишлоқ хўжалиги ерларини хусусийлаштириш бошланмоқда
+@shopirlar,127596,2026-12-07,topic,non_economic,business,Step 5: privatisation -> business,Қишлоқ хўжалиги ерларини хусусийлаштириш бошланмоқда
+@shopirlar,127596,2026-12-07,sentiment,0.0,0.4,Step 6B: reform/support for farming -> positive (post says it will develop agriculture),Қишлоқ хўжалиги ерларини хусусийлаштириш бошланмоқда
+@daryouz_dunyo_yangilillar_uz,154331,2026-12-07,is_ad,0,1,Step 1: promotes a different Telegram channel with subscribe link (not the channel's own subscription),Водийдаги Метан заправкалар очиқ ёпиқлигини ... ёритиб борувчи канал
+@qoraxabar,178838,2026-12-07,topic,macro,business,Step5: privatisation is explicitly business; main fact is privatisation of farmland,Қишлоқ хўжалиги ерларини хусусийлаштириш бошланмоқда!
+@uzbekistanofficial,124037,2026-12-07,economic,1,0,"Step3: human-interest story (billionaires' bunkers), not economy",Миллиардерлар апокалипсисга тайёргарлик кўрмоқда
+@uzbekistanofficial,124037,2026-12-07,topic,construction_realty,non_economic,Step5: non_economic iff economic=false,Миллиардерлар апокалипсисга тайёргарлик кўрмоқда
+@oper_uz,134218,2026-12-07,economic,0,1,"Step3: fare rules/benefits for city transport (free-travel via social card) are economic, not daily running",2027 йилдан бепул транспорт учун ижтимоий карта талаб этилади
+@oper_uz,134218,2026-12-07,topic,non_economic,transport,Step5: transport fare system rule (cf. metro fare-system example),2027 йилдан бепул транспорт учун ижтимоий карта талаб этилади
+@darakchi,146526,2026-12-07,economic,1,0,"Step3: digest of 6 items, only 1 economic; main subject not economic",darakchi.uz дайжести. 7 декабрь янгиликлари
+@darakchi,146526,2026-12-07,topic,trade,non_economic,Step5: non_economic iff economic=false,darakchi.uz дайжести. 7 декабрь янгиликлари
