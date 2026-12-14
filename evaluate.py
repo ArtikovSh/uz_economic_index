@@ -19,11 +19,6 @@ With EVAL_REVIEW=<file in eval/> it scores every reasoning effort in EVAL_EFFORT
 full hand review: all posts the review found mislabelled + EVAL_SIZE posts of the same days it
 found right. The truth is the stored label (hand corrections applied) with the review's topic
 fixes on top. Output: eval/review_<effort>.csv and eval/REVIEW.md.
-
-With EVAL_SENTIMENT=YYYY-MM-DD..YYYY-MM-DD it labels every counted economic post of those days
-twice, at the first effort of EVAL_EFFORTS: with SYSTEM_PROMPT and with the household candidate
-SYSTEM_PROMPT_HOUSEHOLD, and shows how the tone and the daily ESI move (the set of counted posts
-is the stored one, so only the sentiment rule differs). Output: eval/sentiment.csv, eval/SENTIMENT.md.
 """
 import os
 import sys
@@ -37,7 +32,7 @@ import config
 import llm_classifier as lc
 from corrections import MANUAL
 from gold_set import GOLD, outcome
-from indicator import TONE_THRESHOLD, has_ad_marker
+from indicator import has_ad_marker
 from store import load_ledger, load_pending
 
 OUT = "eval"
@@ -51,7 +46,6 @@ LABELS = ["is_ad", "is_digest", "is_economic", "is_foreign", "primary_topic",
           "sentiment", "headline"]
 MONTH = os.getenv("EVAL_MONTH", "").strip()
 REVIEW = os.getenv("EVAL_REVIEW", "").strip()
-SENTIMENT = os.getenv("EVAL_SENTIMENT", "").strip()      # YYYY-MM-DD..YYYY-MM-DD
 # per stored outcome: how many posts of the month to check again
 STRATA = {"reklama": 70, "boshqa": 150, "iqt+": 60, "iqt0": 45, "iqt-": 45}
 # posts the review of 2026-01 found mislabelled (channel, local time): ads that are news,
@@ -219,66 +213,6 @@ def review(model):
     return 0
 
 
-def sentiment_compare(model):
-    """The current and the household sentiment rule on the stored economic posts of SENTIMENT."""
-    import prompts
-    start, end = (SENTIMENT.split("..") + [SENTIMENT])[:2]
-    ledger = load_ledger()
-    day = ledger["date_local"].astype(str).str[:10]
-    m = ledger[(day >= start) & (day <= end) & (pd.to_numeric(ledger["econ"]) == 1)].copy()
-    m = m[m["raw_text"].fillna("").astype(str).str.strip() != ""]
-    df = pd.DataFrame({"channel": m["channel"].astype(str), "message_id": m["message_id"],
-                       "day": m["date_local"].astype(str).str[:10],
-                       "text": m["raw_text"].astype(str).str[:config.LLM_MAX_CHARS],
-                       "stored": pd.to_numeric(m["tone"]).astype(int), "topic": m["primary_topic"],
-                       "headline": m["headline"]}).reset_index(drop=True)
-    effort = EFFORTS[0]
-    lc.OPENAI_REASONING_EFFORT = effort
-    print(f"--- sentiment {SENTIMENT}: {len(df)} economic posts, effort {effort}", flush=True)
-    sign = lambda v: None if v is None or pd.isna(v) else (1 if v > TONE_THRESHOLD else -1 if v < -TONE_THRESHOLD else 0)
-    costs = {}
-    for name, text in (("current", prompts.SYSTEM_PROMPT), ("household", prompts.SYSTEM_PROMPT_HOUSEHOLD)):
-        lc.SYSTEM_PROMPT = text
-        out, stats = label(df, model)
-        df[name] = [sign(v) for v in out["sentiment"]]
-        df[name + "_s"] = out["sentiment"]
-        price = PRICES.get(model)
-        t_in, t_out = sum(x["tokens"][0] for x in stats), sum(x["tokens"][1] for x in stats)
-        costs[name] = (t_in * price[0] + t_out * price[1]) / 1e6 if price else float("nan")
-    lc.SYSTEM_PROMPT = prompts.SYSTEM_PROMPT
-    df.drop(columns="text").assign(text=df["text"].str[:300]).to_csv(
-        os.path.join(OUT, "sentiment.csv"), index=False, encoding="utf-8", lineterminator="\n")
-    ok = df["current"].notna() & df["household"].notna()
-    d = df[ok]
-    word = {1: "ijobiy", 0: "neytral", -1: "salbiy"}
-    lines = [f"# Kayfiyat qoidasi: hozirgi va aholi nazari — {SENTIMENT}, "
-             f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC", "",
-             f"Model `{model}`, effort `{effort}`. Indeksga kirgan {len(df)} ta iqtisodiy post "
-             f"(javob olindi: {int(ok.sum())}); har biri ikki qoida bilan bir martadan belgilandi. "
-             f"Narx: hozirgi ${costs['current']:.3f}, aholi ${costs['household']:.3f}.", "",
-             "## Belgi qanday o'zgardi (qator: hozirgi qoida, ustun: aholi nazari)", "",
-             "| | ijobiy | neytral | salbiy |", "|---|---|---|---|"]
-    for a in (1, 0, -1):
-        lines.append(f"| **{word[a]}** | " + " | ".join(
-            str(int(((d["current"] == a) & (d["household"] == b)).sum())) for b in (1, 0, -1)) + " |")
-    lines += ["", "## Kunlik ESI (bir xil postlar to'plami, faqat kayfiyat qoidasi farq qiladi)", "",
-              "| Kun | Postlar | E'lon qilingan | Hozirgi qoida (qayta) | Aholi nazari |", "|---|---|---|---|---|"]
-    esi = lambda t: f"{100 * ((t == 1).sum() - (t == -1).sum()) / len(t):+.1f}" if len(t) else "—"
-    for day_, g in d.groupby("day"):
-        lines.append(f"| {day_} | {len(g)} | {esi(g['stored'])} | {esi(g['current'])} | {esi(g['household'])} |")
-    lines.append(f"| **jami** | {len(d)} | {esi(d['stored'])} | {esi(d['current'])} | {esi(d['household'])} |")
-    moved = d[d["current"] != d["household"]]
-    lines += ["", f"## Belgisi o'zgargan postlar: {len(moved)} ta", ""]
-    for (a, b), g in moved.groupby(["current", "household"]):
-        lines += [f"### {word[a]} → {word[b]}: {len(g)}", ""]
-        lines += [f"- {r.day} {r.channel}: {str(r.headline)[:110]} ({r.current_s:+.1f} → {r.household_s:+.1f})"
-                  for r in g.itertuples()] + [""]
-    with open(os.path.join(OUT, "SENTIMENT.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines))
-    print("\n".join(lines[:30]), flush=True)
-    return 0 if ok.any() else 1
-
-
 def tokens(usage):
     """(input, output incl. reasoning, reasoning) tokens of one reply."""
     u = usage or {}
@@ -355,8 +289,6 @@ def summary(name, model, df, stats):
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     model = lc.candidate_models(None)[0]
-    if SENTIMENT:
-        return sentiment_compare(model)
     if REVIEW:
         return review(model)
     if MONTH:

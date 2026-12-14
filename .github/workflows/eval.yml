@@ -17,10 +17,6 @@ on:
         description: "eval/ dagi qo'lda tekshiruv fayli (masalan review_2026-12-03_07.csv): reasoning effortlarni shunga qarab solishtirish"
         required: false
         default: ""
-      sentiment:
-        description: "Kunlar (2026-12-01..2026-12-07): hozirgi va aholi nazaridagi kayfiyat qoidasini solishtirish (birinchi effort bilan)"
-        required: false
-        default: ""
       efforts:
         description: "Solishtiriladigan reasoning effortlar, vergul bilan"
         required: false
@@ -54,7 +50,6 @@ jobs:
           EVAL_MONTH: ${{ inputs.month }}
           EVAL_REVIEW: ${{ inputs.review }}
           EVAL_EFFORTS: ${{ inputs.efforts }}
-          EVAL_SENTIMENT: ${{ inputs.sentiment }}
         run: python evaluate.py
 
       - name: Commit the results
