@@ -53,7 +53,8 @@ true when the post promotes a company's product or brand instead of reporting ne
     рекламы", "#реклама", or "Reklama"/"Реклама" as the last word.
 false for news ABOUT companies written by the editors (results, deals, appointments,
 launches, fines, problems and criticism), for ordinary news that mentions the prices or the
-sale of a project, for a channel promoting its own posts, videos or subscription, for
+sale of a project, for a channel promoting its own posts, videos or subscription (a post
+that promotes ANOTHER channel with its link and a call to subscribe or join IS an ad), for
 useful-information posts that sell nothing and ask readers to share them, and for the
 channel's own subscribe/footer lines. When unsure whether the editors or the company
 speaks, look for a call to act and the company's contacts: both together mean an ad.
@@ -99,7 +100,9 @@ true when the story happens OUTSIDE Uzbekistan and has no direct Uzbek party: no
 government body, region, company, citizens or migrants, no som, no Uzbek exports or
 imports. false when Uzbekistan is directly involved (Uzbekistan–Kazakhstan trade, a
 foreign loan to Uzbekistan, Russian rules for Uzbek migrants, a foreign company
-investing in Uzbekistan). Decide it for every post, economic or not.
+investing in Uzbekistan). Rules, fees, payments, patents, bans or deportations that Russia
+or another country where Uzbek migrants work sets for "labour migrants" or "foreign
+citizens" are about Uzbek migrants even when Uzbekistan is not named: not foreign. Decide it for every post, economic or not.
 
 STEP 5 — topic (one value; "non_economic" if and only if economic=false)
   prices_inflation    consumer prices, inflation, any change of a price or TARIFF

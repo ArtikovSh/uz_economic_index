@@ -95,7 +95,10 @@ qayta yozganda joriy versiyadagi tuzatishlarni yana qo'llaydi. Birinchi tuzatish
 ga (qonun buzganlarga qarshi chora, mahalliy mehnat bozorini himoya qiladi).
 
 Postlarni OpenAI belgilaydi: `gpt-6-luna`, u ishlamasa `gpt-5-mini`. Javob qat'iy JSON sxema
-bo'yicha olinadi, OpenAI postlarni saqlamaydi (`store: false`).
+bo'yicha olinadi, OpenAI postlarni saqlamaydi (`store: false`). Reasoning rejimi `high`
+(2026-12-14 dan; avval `low`): 3–7 dekabrning to'liq qo'lda tekshiruvida u indeksni o'zgartiradigan
+28 ta xatodan 21 tasini to'g'ri belgiladi, `low` 16 tasini, to'g'ri belgilarni esa ko'proq buzmadi
+(`eval/REVIEW.md`). Qoidalar o'zgarmagan, shuning uchun belgi versiyasi o'sha-o'sha qoladi.
 
 Prompt modelni indeks belgilarni ishlatadigan tartibda yuritadi: reklama → dayjest →
 iqtisodiy → xorijiy → mavzu → sentiment → sarlavha.
@@ -193,7 +196,8 @@ Har bir belgi uni bergan modelni (`label_model`) va versiyasini (`label_version`
   botga yozadi. 85% va undan ko'p to'g'ri bo'lsa, natija ✅.
 - `eval` workflow kattaroq namunani (26 + 174 post) belgilaydi va natijani `eval/`
   papkasiga yozadi, shunda belgilarni qo'lda ko'rib chiqish mumkin. OpenAI'da `low` va
-  `medium` reasoning rejimlari solishtiriladi.
+  `medium` reasoning rejimlari solishtiriladi. `review` kiritmasi bilan esa reasoning rejimlari
+  to'liq qo'lda tekshiruvga (masalan `eval/review_2026-12-03_07.csv`) qarab solishtiriladi.
 
 ---
 

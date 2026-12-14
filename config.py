@@ -53,7 +53,7 @@ CHECKED_CSV = os.path.join(DATA_DIR, "checked.csv")    # (day, channel) fetched 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 # Empty = "sticky" (the model of the latest labels), else gpt-6-luna.
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "").strip()
-OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip() or "low"
+OPENAI_REASONING_EFFORT = os.getenv("OPENAI_REASONING_EFFORT", "").strip() or "high"
 
 
 # Posts per request: smaller batches answer faster and never hit a timeout.
