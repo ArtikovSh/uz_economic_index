@@ -15,6 +15,7 @@ from telethon.sessions import StringSession
 
 from config import (API_ID, API_HASH, PROXY, SESSION_STRING,
                     SCRAPE_DAYS_BACK, TZ_OFFSET_HOURS)
+from rich_text import message_text
 from store import RAW_COLS
 
 TASHKENT = timezone(timedelta(hours=TZ_OFFSET_HOURS))
@@ -59,7 +60,8 @@ def _utc_now():
 
 
 async def fetch_channel_day(client, channel, start_utc, end_utc):
-    """All text messages posted within [start_utc, end_utc) for one channel."""
+    """All messages with text posted within [start_utc, end_utc) for one channel (the text of a
+    rich message, Telegram's format with headings, included)."""
     out = []
     scraped_at = _utc_now()
     # iter_messages(offset_date=end_utc) walks newest->oldest from just before end_utc;
@@ -67,7 +69,8 @@ async def fetch_channel_day(client, channel, start_utc, end_utc):
     async for msg in client.iter_messages(channel, offset_date=end_utc):
         if msg.date < start_utc:
             break
-        if msg.date >= end_utc or not msg.text:
+        text = message_text(msg) if msg.date < end_utc else ""
+        if not text:
             continue
         out.append({
             "channel": channel,
@@ -75,7 +78,7 @@ async def fetch_channel_day(client, channel, start_utc, end_utc):
             "date": msg.date.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),  # UTC
             "views": msg.views or 0,
             "forwards": msg.forwards or 0,
-            "raw_text": msg.text,
+            "raw_text": text,
             "scraped_at": scraped_at,
         })
     return out
