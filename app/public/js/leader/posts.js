@@ -1,4 +1,4 @@
-import { api, errorText, esc, icon, t, tg } from '../lib.js';
+import { api, errorText, esc, icon, openTelegram, t } from '../lib.js';
 import { num, postTime, views } from '../fmt.js';
 import { periodPanel, sheet, text } from './components.js';
 import { aggregate, selectedChannels, selectedTopics, TONES } from './model.js';
@@ -52,7 +52,7 @@ export function mountPosts(ctx) {
     else if (P.more) list.insertAdjacentHTML('beforeend', `<button class="btn secondary" data-more>${text('leader.more', { n: num(Math.min(30, P.total - P.items.length)) })}</button>`);
     list.querySelector('[data-more]')?.addEventListener('click', () => load(false));
     list.querySelector('[data-retry]')?.addEventListener('click', () => load(true));
-    list.querySelectorAll('[data-link]').forEach((el) => { el.onclick = (e) => { if (tg?.openTelegramLink) { e.preventDefault(); tg.openTelegramLink(el.dataset.link); } }; });
+    list.querySelectorAll('[data-link]').forEach((el) => { el.onclick = (e) => { e.preventDefault(); openTelegram(el.dataset.link); }; });
   };
   async function load(reset) {
     if (!reset && P.loading) return;

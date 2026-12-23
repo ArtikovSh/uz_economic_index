@@ -1,4 +1,4 @@
-import { api, bindViewPicker, errorText, esc, fmtDate, icon, lang, LANGS, setLang, t, toast, VIEW_ROLES } from '../lib.js';
+import { api, bindViewPicker, errorText, esc, fmtDate, icon, inTelegram, lang, LANGS, setLang, signOut, t, toast, VIEW_ROLES } from '../lib.js';
 import { num } from '../fmt.js';
 import { bindPicker, channelPicker, sheet, text, topicTiles } from './components.js';
 import { selectedChannels, selectedTopics, TOPICS } from './model.js';
@@ -18,8 +18,8 @@ export function settings(ctx) {
       <span><b>${text('leader.digest')}</b><small>${text(ctx.prefs.digest ? 'leader.digestNote' : 'leader.off')}</small></span><i class="leader-switch"><i></i></i></button></section>
     ${me.can_view ? `<section class="leader-card"><h2>${text('dash.view')}</h2><div class="leader-seg grid2" role="group">${VIEW_ROLES.map((r) =>
       `<button data-view="${r}" aria-pressed="${r === me.role}">${text('roles.' + r)}</button>`).join('')}</div></section>` : ''}
-    <section class="leader-card"><div class="leader-account"><span class="leader-avatar">${icon('user')}</span><div><b>${esc(me.login)}</b><small>${text('roles.leader')} · ${esc(until)}</small></div></div>
-      ${me.owner ? '' : `<button class="leader-logout" data-logout>${icon('logout')}${text('dash.logout')}</button>`}</section></div>`;
+    <section class="leader-card"><div class="leader-account"><span class="leader-avatar">${icon('user')}</span><div><b>${esc(me.name || me.login)}</b><small>${text('roles.leader')} · ${esc(until)}</small></div></div>
+      ${me.owner && inTelegram ? '' : `<button class="leader-logout" data-logout>${icon('logout')}${text('dash.logout')}</button>`}</section></div>`;
 }
 export function mountSettings(ctx) {
   ctx.main.querySelectorAll('[data-topic]').forEach((b) => { b.onclick = () => {
@@ -46,11 +46,11 @@ export function mountSettings(ctx) {
     } catch (r) { toast(errorText(r)); button.disabled = false; }
   };
   bindViewPicker(ctx.main, ctx.me.role, async () => { await ctx.flushPrefs(); ctx.dispose(); ctx.nav.reload(); });
-  const logout = ctx.main.querySelector('[data-logout]');     // not for the owner: they stay signed in
+  const logout = ctx.main.querySelector('[data-logout]');     // the owner has one in a browser only
   if (logout) logout.onclick = async (e) => {
     e.currentTarget.disabled = true;
     await ctx.flushPrefs();
-    try { const r = await api('logout'); if (!r.ok) throw r; ctx.dispose(); ctx.nav.reload(); }
+    try { const r = await signOut(); if (!r.ok) throw r; ctx.dispose(); ctx.nav.reload(); }
     catch (r) { toast(errorText(r)); e.target.disabled = false; }
   };
 }

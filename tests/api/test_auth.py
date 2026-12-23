@@ -85,8 +85,8 @@ def call(url, user, action=None, body=None, init=None):
         return e.code, json.loads(e.read())
 
 
-def admin_create(server, role="analyst", term="30", request_id=None):
-    code, r = call(server, U(OWNER), "create", {"role": role, "term": term, "request_id": request_id})
+def admin_create(server, role="analyst", term="30"):
+    code, r = call(server, U(OWNER), "create", {"role": role, "term": term})
     assert code == 200 and r["ok"], r
     return r
 
@@ -105,7 +105,7 @@ def test_login_binds_to_one_telegram_account(server, fresh_db):
     assert call(server, U(11))[1] == {"auth": "login", "lang": None, "request_open": False}
     acc = admin_create(server)
     login, pw = acc["account"]["login"], acc["password"]
-    assert login == "analyst.01" and "delivered" not in acc
+    assert login == "analyst.01"
 
     code, r = call(server, U(11), "login", {"login": login, "password": pw + "x"})
     assert code == 401 and r["error"] == "invalid"
@@ -136,7 +136,7 @@ def test_failed_logins_are_rate_limited(server):
                                          "password": acc["password"]})[0] == 200
 
 
-def test_access_request_reserved_account_and_delivery(server, fresh_db):
+def test_access_request_reaches_the_admin(server, fresh_db):
     code, r = call(server, U(44, "tahlilchi"), "request",
                    {"full_name": "  Ali   Valiyev ", "organization": "Bo‘lim", "reason": "access",
                     "message": "<b>salom</b>"})
@@ -146,21 +146,8 @@ def test_access_request_reserved_account_and_delivery(server, fresh_db):
     assert "&lt;b&gt;salom&lt;/b&gt;" in text                       # escaped for HTML mode
     assert kw["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"].endswith("/?screen=requests")
     assert call(server, U(44))[1] == {"auth": "login", "lang": None, "request_open": True}
-
-    code, ov = call(server, U(OWNER), "admin")
-    assert code == 200 and len(ov["requests"]) == 1 and ov["requests"][0]["full_name"] == "Ali Valiyev"
-    acc = admin_create(server, role="economist", term="90", request_id=ov["requests"][0]["id"])
-    assert acc["delivered"] is True and acc["account"]["login"] == "economist.01"
-    chat, text, kw = fresh_db[-1]
-    assert chat == 44 and acc["password"] in text and "economist.01" in text
-
-    creds = {"login": "economist.01", "password": acc["password"]}
-    assert call(server, U(55), "login", creds)[1]["error"] == "other_account"   # reserved for 44
-    assert call(server, U(44), "login", creds)[0] == 200
-    code, ov = call(server, U(OWNER), "admin")
-    assert ov["requests"] == [] and ov["count"]["active"] == 1
-    a = ov["accounts"][0]
-    assert a["full_name"] == "Ali Valiyev" and a["state"] == "active" and a["bound"] is True
+    ov = call(server, U(OWNER), "admin")[1]
+    assert len(ov["requests"]) == 1 and ov["requests"][0]["full_name"] == "Ali Valiyev"
 
 
 def test_request_limits_and_reject(server, fresh_db):
@@ -176,28 +163,19 @@ def test_request_limits_and_reject(server, fresh_db):
     assert call(server, U(OWNER), "reject", {"request_id": 999})[0] == 404
 
 
-def test_reset_request_goes_to_the_users_own_login(server, fresh_db):
+def test_a_request_shows_the_account_its_sender_had(server, fresh_db):
     acc = admin_create(server)
-    creds = {"login": acc["account"]["login"], "password": acc["password"]}
-    assert call(server, U(120), "login", creds)[0] == 200
-    assert call(server, U(120), "logout")[0] == 200                 # signed out, then forgot it
+    assert call(server, U(120), "login", {"login": acc["account"]["login"], "password": acc["password"]})[0] == 200
+    assert call(server, U(120), "logout")[0] == 200
     assert call(server, U(120), "request", {"full_name": "Aziz K", "reason": "reset"})[0] == 200
     rq = call(server, U(OWNER), "admin")[1]["requests"][0]
-    assert rq["account"] == {"id": acc["account"]["id"], "login": creds["login"], "state": "pending"}
-    code, r = call(server, U(OWNER), "reset", {"request_id": rq["id"]})
-    assert code == 200 and r["delivered"] is True and r["account"]["login"] == creds["login"]
-    chat, text, kw = fresh_db[-1]
-    assert chat == 120 and r["password"] in text
-    assert call(server, U(OWNER), "admin")[1]["requests"] == []     # closed by the reset
-    new = {"login": creds["login"], "password": r["password"]}
-    assert call(server, U(121), "login", new)[1]["error"] == "other_account"   # reserved for 120
-    assert call(server, U(120), "login", creds)[0] == 401
-    assert call(server, U(120), "login", new)[0] == 200
+    assert rq["account"] == {"id": acc["account"]["id"], "login": "analyst.01", "state": "pending", "role": "analyst",
+                             "has_password": True}
+    assert call(server, U(OWNER), "close", {"request_id": rq["id"]})[0] == 200
 
     assert call(server, U(122), "request", {"full_name": "Nodir B", "reason": "reset"})[0] == 200
     rq = call(server, U(OWNER), "admin")[1]["requests"][0]
     assert rq["account"] is None
-    assert call(server, U(OWNER), "reset", {"request_id": rq["id"]})[1]["error"] == "no_account"
     n = len(fresh_db)
     assert call(server, U(OWNER), "close", {"request_id": rq["id"]})[0] == 200
     assert len(fresh_db) == n                                       # closed without a message
@@ -345,10 +323,10 @@ def test_bot_first_visit_language_and_gate(fresh_db, monkeypatch):
     assert [row[0]["callback_data"] for row in kw["reply_markup"]["inline_keyboard"]] == ["lang:uz:w", "lang:ru:w", "lang:en:w"]
     index.handle_update(press(501, "lang:en:w"))
     assert "Uzbekistan economic news index" in edits[-1][1] and "Choose" not in edits[-1][1]
-    chat, text, kw = fresh_db[-1]                                   # then how to sign in, in English
-    assert chat == 501 and "Sign in" in text
+    chat, text, kw = fresh_db[-1]                                   # then how to get in, in English
+    assert chat == 501 and "Sign in" in text and "No login or password is needed" in text
     button = kw["reply_markup"]["inline_keyboard"][0][0]
-    assert button["text"] == "Sign in" and button["style"] == "primary" and "icon_custom_emoji_id" not in button
+    assert button["text"] == "Ask for access" and button["style"] == "primary" and "icon_custom_emoji_id" not in button
     index.handle_update(upd(501, "/today"))
     assert "Sign in" in fresh_db[-1][1]                             # every command is gated
     index.handle_update(upd(501, "/start"))
@@ -382,7 +360,11 @@ def test_bot_account_commands(fresh_db, monkeypatch):
     index.handle_update(press(502, "me:logout"))
     assert "Выйти из аккаунта?" in edits[-1][1]
     index.handle_update(press(502, "me:out"))
-    assert "Вход" in edits[-1][1] and _auth.principal(index.q, 502, OWNER)[0] == "login"
+    assert "Вы вышли из аккаунта" in edits[-1][1] and _auth.principal(index.q, 502, OWNER)[0] == "login"
+    assert edits[-1][2]["inline_keyboard"][0][0]["callback_data"] == "me:in"       # the way back is one tap
+    index.handle_update(press(502, "me:in"))
+    assert _auth.principal(index.q, 502, OWNER)[0] == "ok"
+    assert edits[-1][2]["inline_keyboard"][0][0]["callback_data"] == "nav:today"   # the same message is the home now
     index.handle_update(upd(OWNER, "/logout"))
     assert "Bot egasi" in fresh_db[-1][1]
 

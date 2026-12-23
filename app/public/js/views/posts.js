@@ -1,5 +1,5 @@
 // News: economic posts of a day or a date range, filtered by topic, tone and channel.
-import { api, errorText, esc, haptic, icon, segHTML, t, tg } from '../lib.js';
+import { api, errorText, esc, haptic, icon, openTelegram, segHTML, t } from '../lib.js';
 import { dayFull, monthName, num, postTime, range, views, weekdayShort } from '../fmt.js';
 import { addDays, channelCounts, dayCount } from '../stats.js';
 import { topicName } from './overview.js';
@@ -356,7 +356,7 @@ export function renderPosts(ctx) {
       if (more) more.addEventListener('click', () => { haptic(); load(false); ctx.draw(false); });
       el.querySelectorAll('[data-link]').forEach((a) => a.addEventListener('click', (e) => {
         e.preventDefault(); haptic();
-        try { tg.openTelegramLink(a.dataset.link); } catch (err) { window.open(a.dataset.link, '_blank'); }
+        openTelegram(a.dataset.link);
       }));
     },
   };

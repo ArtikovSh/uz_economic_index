@@ -122,16 +122,41 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .brand p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
 .login .card { border-radius: 18px; padding: 20px; }
 .foot { margin: 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.login .card h2 { font-size: 17px; }
+.login .card .sub { margin-top: 4px; font-size: 13px; line-height: 1.5; }
+.person { display: flex; align-items: center; gap: 12px; }
+.person .avatar { flex: none; }
+.person > div { min-width: 0; }
+.person b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.person small { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.waiting { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.waiting p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.waiting .btn { margin-top: 4px; }
 
 .center-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
   padding: 0 28px 60px; text-align: center; }
 .center-msg h2 { margin: 0; font-size: 21px; font-weight: 600; }
 .center-msg p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
-.center-msg .ring { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.ring { flex: none; width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 .ring.ok { background: var(--posSoft); color: var(--pos); }
 .ring.warn { background: var(--negSoft); color: var(--neg); }
 .ring.info { background: var(--primarySoft); color: var(--primary); }
 .center-msg .btn { width: auto; margin-top: 8px; }
+
+/* signing in from a browser: on a phone the button, from 600 px also the QR code beside it */
+.web-card .boot { min-height: 220px; }
+.web-qr { display: none; }
+.web-side { display: flex; flex-direction: column; gap: 16px; }
+.web-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.web-steps li { counter-increment: step; position: relative; padding-left: 34px; min-height: 24px; font-size: 14px; line-height: 24px; }
+.web-steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--primarySoft); color: var(--primary); font-size: 12.5px; font-weight: 600; text-align: center; }
+.web-steps .wide { display: none; }
+.web-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 14px;
+  background: var(--primarySoft); color: var(--primary-ink); font-size: 13.5px; font-weight: 500; text-align: center; }
+.web-pick b { font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.web-card.opened .web-pick { padding: 18px 12px; }
+.web-card.opened .web-pick b { font-size: 56px; }
 
 /* ---------------------------------------------------------------- admin ---- */
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -149,6 +174,9 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .context { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--primarySoft);
   color: var(--primary-ink); font-size: 13px; font-weight: 500; }
 .context span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context.wrap { margin: 0; align-items: flex-start; padding: 10px 12px; line-height: 1.45; }
+.context.wrap svg { flex: none; margin-top: 1px; }
+.context.wrap span { white-space: normal; }
 .creds { border: 1px solid var(--primaryLine); background: var(--primarySoft); border-radius: 14px; padding: 14px; display: flex;
   flex-direction: column; gap: 10px; }
 .creds .ok { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--primary-ink); }
@@ -157,6 +185,7 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .secret div { flex: 1; min-width: 0; }
 .secret small { display: block; font-size: 11px; color: var(--muted); }
 .secret .mono { font-size: 15px; overflow-wrap: anywhere; }
+.secret .mono.small { display: block; font-size: 13px; line-height: 1.45; }
 .users { padding: 4px 14px; }
 .user { display: grid; grid-template-columns: 38px minmax(0, 1fr) 36px; align-items: center; gap: 10px; padding: 10px 0; }
 .user + .user { border-top: 1px solid var(--line); }
@@ -227,7 +256,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .menu .ic { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--surface2); color: var(--ink2);
   display: flex; align-items: center; justify-content: center; }
 .menu button.danger .ic { background: var(--negSoft); color: var(--neg); }
-.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30;
+.toast { position: fixed; left: 16px; right: 16px; width: fit-content; margin-inline: auto; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30;
   background: var(--chip); color: var(--chipInk); padding: 10px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 500;
   box-shadow: 0 8px 24px rgba(15, 27, 45, .2); animation: fade .2s ease-out both; }
 
@@ -501,6 +530,17 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .sheet > .grip { display: none; }
   #root > .screen { max-width: 420px; margin-inline: auto; }
   #root > .screen.admin { max-width: 720px; }
+  #root > .screen.web-login { max-width: 760px; }
+  .web-card { display: flex; align-items: center; gap: 28px; }
+  .login .web-card { padding: 24px; }
+  .web-card > .boot { flex: 1; }
+  .web-qr { flex: none; display: block; width: 264px; padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: #FFFFFF; }
+  .web-qr svg { display: block; width: 100%; height: auto; }
+  .web-card.opened .web-qr { opacity: .25; }
+  .web-side { flex: 1; min-width: 0; }
+  .web-steps .wide { display: list-item; }
+  .web-steps .narrow { display: none; }
+  .web-login .waiting { max-width: 420px; width: 100%; margin-inline: auto; }
 }
 
 @media (min-width: 1024px) {

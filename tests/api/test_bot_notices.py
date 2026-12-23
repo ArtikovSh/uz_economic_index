@@ -1,4 +1,4 @@
-"""Bot notices: one labelled fact per line (never "a · b · c"); the browser "not me" button turns off."""
+"""Bot notices: one labelled fact per line (never "a · b · c"); the button that closes the browser turns off."""
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -31,25 +31,35 @@ def test_new_request_one_field_a_line(fresh_db, tg_log):
     assert kw["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"].endswith("?screen=requests")
 
 
-def test_browser_code_and_sign_in_notice(fresh_db, tg_log):
-    index.web_send_code(1000, "482913")
-    assert "<code>482913</code>" in fresh_db[-1][1]
-    index.web_notice(1000, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36")
+def test_browser_question_and_sign_in_notice(fresh_db, tg_log, monkeypatch):
+    edits = []
+    monkeypatch.setattr(index, "WEB_LOGIN", True)
+    monkeypatch.setattr(index, "answer_cb", lambda *a, **k: None)
+    monkeypatch.setattr(index, "edit", lambda chat, mid, text, kb=None: edits.append((text, kb)))
+    r = index.web.begin(index.q, "1.2.3.4", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36")
+    today = (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%d.%m.%Y")
+    index.handle_update({"message": {"chat": {"id": 1000, "type": "private"}, "from": {"id": 1000, "first_name": "O"},
+                                     "text": f"/start web-{r['link']}"}})
     chat, text, kw = fresh_db[-1]
     lines = text.split("\n")
-    assert lines[0] == "<b>Brauzerdan tizimga kirildi</b>" and lines[1].startswith(
-        "Vaqt: " + (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%d.%m.%Y")) and lines[2].startswith("Qurilma: ")
-    assert kw["reply_markup"]["inline_keyboard"][0][0] == {"text": "Bu men emasman", "style": "danger",
-                                                            "callback_data": "web:off"}
+    assert lines[:2] == ["<b>Brauzerdan kirish</b>", "Qurilma: Chrome / Windows"] and lines[2].startswith("Vaqt: " + today)
+    *numbers, no = [b for row in kw["reply_markup"]["inline_keyboard"] for b in row]
+    assert no["text"] == "Bu men emasman" and no["style"] == "danger" and len(numbers) == 3
+    index.handle_update({"callback_query": {"id": "1", "data": next(b["callback_data"] for b in numbers if b["text"] == str(r["number"])),
+                                            "from": {"id": 1000, "first_name": "O"},
+                                            "message": {"message_id": 5, "chat": {"id": 1000}}}})
+    text, kb = edits[-1]
+    assert text.split("\n")[:2] == ["<b>Brauzerdan kirdingiz</b>", "Qurilma: Chrome / Windows"]
+    assert kb["inline_keyboard"] == [[{"text": "Brauzerdan chiqish", "callback_data": "web:off"}]]
 
 
-def test_not_me_turns_the_button_off(fresh_db, tg_log, monkeypatch):
+def test_closing_the_browser_turns_the_button_off(fresh_db, tg_log, monkeypatch):
     monkeypatch.setattr(index, "answer_cb", lambda *a, **k: None)
     index.handle_update({"callback_query": {"id": "1", "data": "web:off", "from": {"id": 1000, "first_name": "O"},
                                             "message": {"message_id": 77, "chat": {"id": 1000}}}})
     method, params = [c for c in tg_log if c[0] == "editMessageReplyMarkup"][-1]
     assert params["message_id"] == 77 and params["reply_markup"]["inline_keyboard"] == [
-        [{"text": "Bu men emasman", "disabled": {}}]]
+        [{"text": "Brauzerdan chiqish", "disabled": {}}]]
     assert "brauzer seanslari yopildi" in fresh_db[-1][1]
 
 

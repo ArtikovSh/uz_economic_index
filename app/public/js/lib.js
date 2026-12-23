@@ -1,5 +1,7 @@
 // Shared helpers: Telegram bridge, escaping, icons, translations, API calls.
 export const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+/** Opened inside Telegram, whose signed initData says who this is. In a plain browser a session cookie does. */
+export const inTelegram = !!(tg && tg.initData);
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,10 +20,12 @@ const PATHS = {
   send: '<path d="M21 3 10.5 13.5"/><path d="M21 3 14.5 21l-4-7.5L3 9.5 21 3Z"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  link: '<path d="M10 13.5a4.5 4.5 0 0 0 6.6.4l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5"/><path d="M14 10.5a4.5 4.5 0 0 0-6.6-.4l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V5.5a1.5 1.5 0 0 0-1.5-1.5H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5h3"/>',
   shield: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/>',
   more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.3V12l3.2 2"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   ban: '<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>',
   unlock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5"/>',
@@ -63,7 +67,22 @@ const D = {
     auth: {
       tag: 'O‘zbekiston iqtisodiy yangiliklar indeksi', login: 'Login', loginPh: 'Masalan, analyst.07',
       password: 'Parol', passwordPh: 'Parolni kiriting', showPw: 'Parolni ko‘rsatish', hidePw: 'Parolni yashirish',
-      signIn: 'Kirish', noCreds: 'Kirish ma’lumoti yo‘qmi? ', contactLink: 'Administratorga', contactTail: ' murojaat qiling.',
+      signIn: 'Kirish',
+      ask: 'Ruxsat so‘rash', askText: 'Login va parol kerak emas: administrator tasdiqlasa, ilova o‘zi ochiladi.', askBtn: 'So‘rov yuborish',
+      closed: 'Avvalgi so‘rovingiz yopilgan. Kerak bo‘lsa, qayta yuboring.',
+      waitTitle: 'So‘rovingiz ko‘rib chiqilmoqda', waitText: 'Administrator ruxsat berishi bilan ilova o‘zi ochiladi. Botga ham xabar keladi.',
+      question: 'Savolingiz bormi? ', contactLink: 'Administratorga', contactTail: ' murojaat qiling.',
+      havePw: 'Login va parolingiz bormi? ', pwLink: 'Shular bilan kiring', pwTitle: 'Login va parol bilan kirish',
+    },
+    web: {
+      title: 'Telegram orqali kirish', note: 'Login va parol kerak emas.',
+      scan: 'Telefoningiz kamerasini QR kodga tuting.', tap: 'Quyidagi tugma bilan Telegram’ni oching.',
+      start: 'Telegram’da pastdagi START (Boshlash) tugmasini bosing.', pick: 'Bot so‘raganda shu raqamni bosing:',
+      here: 'Shu kompyuterdagi Telegram’da ochish', open: 'Telegram’ni ochish',
+      opened: 'Telegram’da ochildi. Botda shu raqamni bosing:',
+      expired: 'Kod eskirdi', expiredText: 'Kod 3 daqiqa ishlaydi. Yangisini oling.',
+      denied: 'Kirish bekor qilindi', deniedText: 'Botda boshqa raqam yoki «Bu men emasman» bosildi.', again: 'Yangi kod olish',
+      foot: 'Ruxsatingiz bo‘lmasa, uni botning o‘zida so‘rash mumkin.',
     },
     err: {
       invalid: 'Login yoki parol noto‘g‘ri.', locked: 'Urinishlar ko‘p bo‘ldi. 15 daqiqadan so‘ng qayta urinib ko‘ring.',
@@ -75,9 +94,11 @@ const D = {
       bad_handle: 'Kanal manzili noto‘g‘ri.', exists: 'Bu kanal ro‘yxatda bor.',
       not_channel: 'Bunday ochiq Telegram kanal topilmadi.',
       tg_unavailable: 'Telegram bilan bog‘lanib bo‘lmadi. Keyinroq urinib ko‘ring.',
-      last_channel: 'Kamida bitta kanal faol qolishi kerak.', no_account: 'Bu foydalanuvchining logini topilmadi.',
+      last_channel: 'Kamida bitta kanal faol qolishi kerak.', no_access: 'Bu hisob endi ochiq emas. Ruxsat so‘rang.',
+      web_busy: 'Juda ko‘p urinish bo‘ldi. 10 daqiqadan so‘ng qayta urinib ko‘ring.',
       login_taken: 'Bu login band.', bad_login: 'Login talablarga mos emas.', weak_password: 'Parol talablarga mos emas.',
-      no_request: 'Murojaat allaqachon ko‘rib chiqilgan.', self: 'O‘zingiz kirgan loginni o‘chira olmaysiz.', self_role: 'O‘zingiz kirgan loginning rolini o‘zgartira olmaysiz.', not_found: 'Topilmadi. Ro‘yxat yangilandi.',
+      no_request: 'Murojaat allaqachon ko‘rib chiqilgan.', self: 'O‘z hisobingizni o‘chira olmaysiz.', self_role: 'O‘z rolingizni o‘zgartira olmaysiz.',
+      self_link: 'O‘z hisobingizga havola yarata olmaysiz.', not_found: 'Topilmadi. Ro‘yxat yangilandi.',
     },
     contact: {
       title: 'Administratorga murojaat', fullName: 'Ism va familiya', fullNamePh: 'Ism Familiya',
@@ -86,8 +107,9 @@ const D = {
       message: 'Xabar', messagePh: 'Ixtiyoriy', telegram: 'Telegram hisobi', auto: 'avtomatik', send: 'Yuborish',
       pending: 'Avvalgi so‘rovingiz ko‘rib chiqilmoqda.',
     },
-    sent: { title: 'So‘rov yuborildi', text: 'Administrator javobini shu bot orqali olasiz.', back: 'Kirish sahifasiga qaytish' },
-    denied: { blocked: 'Hisob bloklangan', expired: 'Kirish muddati tugagan', other: 'Boshqa login bilan kirish' },
+    sent: { title: 'So‘rov yuborildi', text: 'Administrator javobini shu bot orqali olasiz.' },
+    denied: { blocked: 'Hisob bloklangan', expired: 'Kirish muddati tugagan', other: 'Boshqa hisob bilan kirish',
+      web: 'Administratorga bot orqali murojaat qiling.' },
     outside: { text: 'Ilovani Telegram ichida oching.' },
     retry: 'Qayta urinish', back: 'Orqaga', close: 'Yopish', cancel: 'Bekor qilish',
     admin: {
@@ -98,17 +120,24 @@ const D = {
       chanSince: '{d} dan', pause: 'To‘xtatish', resume: 'Qayta yoqish',
       pauseNote: 'Keyingi kunlik yig‘imdan boshlab kanal indeksga kirmaydi. Yakunlangan kunlar o‘zgarmaydi.',
       stats: { active: 'Faol', pending: 'Kutilmoqda', expired: 'Muddati tugagan', blocked: 'Bloklangan' },
-      reject: 'Rad etish', approve: 'Login yaratish',
+      reject: 'Rad etish', approve: 'Ruxsat berish', approveNote: 'Foydalanuvchi darhol kiradi, unga bot xabar beradi. Login va parol kerak emas.',
+      granted: 'Ruxsat berildi, bot xabar yubordi', grantedQuiet: 'Ruxsat berildi, ammo bot xabar yubora olmadi. O‘zingiz ayting.',
+      how: 'Kirish usuli', byLink: 'Havola', byPw: 'Login va parol', nameLabel: 'Ism va familiya', namePh: 'Ixtiyoriy',
+      linkNote: 'Havolani odamga yuborasiz. U Telegram’da ochishi bilan kiradi, login va parol kerak emas.',
+      linkBtn: 'Havola yaratish', linkReady: 'Havola tayyor', copyLink: 'Havolani nusxalash', share: 'Telegram’da yuborish',
+      shareText: 'Sentiment Monitor’ga kirish havolangiz',
+      linkOnce: 'Bir marta ishlaydi, {d} gacha amal qiladi. Birinchi ochgan odam kiradi va bot sizga kim kirganini yozadi.',
+      relink: 'Yangi kirish havolasi', relinkNote: 'Telegram hisobi almashganda yoki havola yo‘qolganda kerak. Hozirgi Telegram hisobi uziladi, eski havola va parol ishlamaydi.',
+      linkUntil: 'Havola {d} gacha', linkOver: 'Havola eskirgan',
       role: 'Rol',
       term: 'Amal qilish muddati', terms: { 30: '30 kun', 90: '90 kun', 0: 'Muddatsiz' },
-      forRequest: 'So‘rov: {name}', ready: 'Kirish ma’lumoti tayyor',
+      ready: 'Kirish ma’lumoti tayyor',
       newPassword: 'Yangi parol', copyLogin: 'Loginni nusxalash', copyPassword: 'Parolni nusxalash', copied: 'Nusxalandi',
       once: 'Parol faqat hozir ko‘rsatiladi. Birinchi kirishda login Telegram hisobiga bog‘lanadi.',
-      delivered: 'Foydalanuvchiga bot orqali yuborildi.', notDelivered: 'Bot orqali yuborib bo‘lmadi — o‘zingiz yetkazing.',
       resetNote: 'Eski parol endi ishlamaydi; foydalanuvchi qaytadan kiradi.',
       list: 'Ro‘yxat', empty: 'Hali foydalanuvchi yo‘q.', notSignedIn: 'Hali kirilmagan',
       until: '{d} gacha', noExpiry: 'muddatsiz',
-      reset: 'Parolni tiklash', extend: 'Muddatni uzaytirish', changeRole: 'Rolni o‘zgartirish', roleNote: 'Login va parol o‘zgarmaydi.', block: 'Bloklash', unblock: 'Blokdan chiqarish',
+      extend: 'Muddatni uzaytirish', changeRole: 'Rolni o‘zgartirish', roleNote: 'Foydalanuvchi qaytadan kirmaydi, faqat ko‘radigan bo‘limlari o‘zgaradi.', block: 'Bloklash', unblock: 'Blokdan chiqarish',
       done: 'Saqlandi', rejectNote: 'Foydalanuvchiga rad javobi bot orqali yuboriladi.',
       markDone: 'Bajarildi deb yopish', markDoneNote: 'Foydalanuvchiga xabar yuborilmaydi.',
       tabRequests: 'Murojaatlar', newUser: 'Yangi foydalanuvchi', createBtn: 'Yaratish', auto: 'Avtomatik', manual: 'Qo‘lda',
@@ -125,7 +154,7 @@ const D = {
       requestsEmpty: 'Yangi murojaat yo‘q', handled: 'Ko‘rib chiqilganlar', statusDone: 'Bajarildi', statusRejected: 'Rad etildi',
       write: 'Telegram’da yozish', openAccount: 'Hisobni ochish',
       remove: 'O‘chirish', removeUser: 'Foydalanuvchini o‘chirish',
-      removeUserNote: 'Login va paroli butunlay o‘chiriladi, foydalanuvchi kira olmaydi. Bu amalni qaytarib bo‘lmaydi.',
+      removeUserNote: 'Hisob butunlay o‘chiriladi, foydalanuvchi kira olmaydi. Bu amalni qaytarib bo‘lmaydi.',
       removeChannel: 'Kanalni o‘chirish', removeChannelNote: 'Kanal ro‘yxatdan o‘chiriladi va boshqa yig‘ilmaydi. Yig‘ilgan xabarlari arxivda qoladi.',
       removed: 'O‘chirildi', rename: 'Nomini o‘zgartirish', renameNote: 'Ilovada ko‘rinadigan qisqa nom. Bo‘sh qoldirsangiz, Telegram’dagi nomdan avtomatik olinadi.', save: 'Saqlash',
     },
@@ -179,7 +208,22 @@ const D = {
     auth: {
       tag: 'Индекс экономических новостей Узбекистана', login: 'Логин', loginPh: 'Например, analyst.07',
       password: 'Пароль', passwordPh: 'Введите пароль', showPw: 'Показать пароль', hidePw: 'Скрыть пароль',
-      signIn: 'Войти', noCreds: 'Нет данных для входа? Обратитесь к ', contactLink: 'администратору', contactTail: '.',
+      signIn: 'Войти',
+      ask: 'Запросить доступ', askText: 'Логин и пароль не нужны: когда администратор подтвердит, приложение откроется само.', askBtn: 'Отправить запрос',
+      closed: 'Ваш предыдущий запрос закрыт. При необходимости отправьте новый.',
+      waitTitle: 'Запрос на рассмотрении', waitText: 'Как только администратор даст доступ, приложение откроется само. Сообщение придёт и в бот.',
+      question: 'Есть вопрос? Обратитесь к ', contactLink: 'администратору', contactTail: '.',
+      havePw: 'Есть логин и пароль? ', pwLink: 'Войти с ними', pwTitle: 'Вход с логином и паролем',
+    },
+    web: {
+      title: 'Вход через Telegram', note: 'Логин и пароль не нужны.',
+      scan: 'Наведите камеру телефона на QR-код.', tap: 'Откройте Telegram кнопкой ниже.',
+      start: 'В Telegram нажмите кнопку внизу: «Старт» или «Запустить».', pick: 'Когда бот спросит, нажмите это число:',
+      here: 'Открыть в Telegram на этом компьютере', open: 'Открыть Telegram',
+      opened: 'Открыто в Telegram. Нажмите это число в боте:',
+      expired: 'Код устарел', expiredText: 'Код действует 3 минуты. Получите новый.',
+      denied: 'Вход отменён', deniedText: 'В боте нажали другое число или «Это не я».', again: 'Получить новый код',
+      foot: 'Если доступа ещё нет, его можно запросить в самом боте.',
     },
     err: {
       invalid: 'Неверный логин или пароль.', locked: 'Слишком много попыток. Повторите через 15 минут.',
@@ -191,9 +235,11 @@ const D = {
       bad_handle: 'Неверный адрес канала.', exists: 'Этот канал уже в списке.',
       not_channel: 'Такой открытый канал Telegram не найден.',
       tg_unavailable: 'Не удалось связаться с Telegram. Попробуйте позже.',
-      last_channel: 'Хотя бы один канал должен остаться активным.', no_account: 'Логин этого пользователя не найден.',
+      last_channel: 'Хотя бы один канал должен остаться активным.', no_access: 'Этот аккаунт больше не открыт. Запросите доступ.',
+      web_busy: 'Слишком много попыток. Повторите через 10 минут.',
       login_taken: 'Этот логин занят.', bad_login: 'Логин не соответствует требованиям.', weak_password: 'Пароль не соответствует требованиям.',
-      no_request: 'Обращение уже рассмотрено.', self: 'Нельзя удалить логин, под которым вы вошли.', self_role: 'Нельзя изменить роль логина, под которым вы вошли.', not_found: 'Не найдено. Список обновлён.',
+      no_request: 'Обращение уже рассмотрено.', self: 'Нельзя удалить свой аккаунт.', self_role: 'Нельзя изменить свою роль.',
+      self_link: 'Нельзя создать ссылку для своего аккаунта.', not_found: 'Не найдено. Список обновлён.',
     },
     contact: {
       title: 'Обращение к администратору', fullName: 'Имя и фамилия', fullNamePh: 'Имя Фамилия',
@@ -202,8 +248,9 @@ const D = {
       message: 'Сообщение', messagePh: 'Необязательно', telegram: 'Аккаунт Telegram', auto: 'автоматически', send: 'Отправить',
       pending: 'Ваш предыдущий запрос рассматривается.',
     },
-    sent: { title: 'Запрос отправлен', text: 'Ответ администратора придёт в этом боте.', back: 'Вернуться ко входу' },
-    denied: { blocked: 'Аккаунт заблокирован', expired: 'Срок доступа истёк', other: 'Войти с другим логином' },
+    sent: { title: 'Запрос отправлен', text: 'Ответ администратора придёт в этом боте.' },
+    denied: { blocked: 'Аккаунт заблокирован', expired: 'Срок доступа истёк', other: 'Войти с другим аккаунтом',
+      web: 'Напишите администратору через бот.' },
     outside: { text: 'Откройте приложение в Telegram.' },
     retry: 'Повторить', back: 'Назад', close: 'Закрыть', cancel: 'Отмена',
     admin: {
@@ -214,17 +261,24 @@ const D = {
       chanSince: 'с {d}', pause: 'Приостановить', resume: 'Возобновить',
       pauseNote: 'Со следующего ежедневного сбора канал не входит в индекс. Завершённые дни не меняются.',
       stats: { active: 'Активные', pending: 'Ожидают', expired: 'Срок истёк', blocked: 'Заблокированы' },
-      reject: 'Отклонить', approve: 'Создать логин',
+      reject: 'Отклонить', approve: 'Открыть доступ', approveNote: 'Пользователь войдёт сразу, бот ему напишет. Логин и пароль не нужны.',
+      granted: 'Доступ открыт, бот сообщил об этом', grantedQuiet: 'Доступ открыт, но бот не смог написать. Сообщите сами.',
+      how: 'Способ входа', byLink: 'Ссылка', byPw: 'Логин и пароль', nameLabel: 'Имя и фамилия', namePh: 'Необязательно',
+      linkNote: 'Отправьте ссылку человеку. Он войдёт, как только откроет её в Telegram, без логина и пароля.',
+      linkBtn: 'Создать ссылку', linkReady: 'Ссылка готова', copyLink: 'Копировать ссылку', share: 'Отправить в Telegram',
+      shareText: 'Ваша ссылка для входа в Sentiment Monitor',
+      linkOnce: 'Работает один раз, до {d}. Войдёт первый, кто её откроет, и бот напишет вам, кто это был.',
+      relink: 'Новая ссылка для входа', relinkNote: 'Нужна, если сменился аккаунт Telegram или ссылка потеряна. Текущий аккаунт Telegram будет отвязан, старая ссылка и пароль перестанут работать.',
+      linkUntil: 'Ссылка до {d}', linkOver: 'Ссылка устарела',
       role: 'Роль',
       term: 'Срок действия', terms: { 30: '30 дней', 90: '90 дней', 0: 'Бессрочно' },
-      forRequest: 'Запрос: {name}', ready: 'Данные для входа готовы',
+      ready: 'Данные для входа готовы',
       newPassword: 'Новый пароль', copyLogin: 'Копировать логин', copyPassword: 'Копировать пароль', copied: 'Скопировано',
       once: 'Пароль показывается только сейчас. При первом входе логин привяжется к аккаунту Telegram.',
-      delivered: 'Отправлено пользователю через бот.', notDelivered: 'Не удалось отправить через бот — передайте сами.',
       resetNote: 'Старый пароль больше не работает; пользователь войдёт заново.',
       list: 'Список', empty: 'Пользователей пока нет.', notSignedIn: 'Ещё не входил',
       until: 'до {d}', noExpiry: 'бессрочно',
-      reset: 'Сбросить пароль', extend: 'Продлить срок', changeRole: 'Изменить роль', roleNote: 'Логин и пароль не меняются.', block: 'Заблокировать', unblock: 'Разблокировать',
+      extend: 'Продлить срок', changeRole: 'Изменить роль', roleNote: 'Заново входить не нужно, меняются только доступные разделы.', block: 'Заблокировать', unblock: 'Разблокировать',
       done: 'Сохранено', rejectNote: 'Пользователь получит отказ через бот.',
       markDone: 'Закрыть как выполненный', markDoneNote: 'Пользователь не получит сообщения.',
       tabRequests: 'Обращения', newUser: 'Новый пользователь', createBtn: 'Создать', auto: 'Автоматически', manual: 'Вручную',
@@ -241,7 +295,7 @@ const D = {
       requestsEmpty: 'Новых обращений нет', handled: 'Рассмотренные', statusDone: 'Выполнено', statusRejected: 'Отклонено',
       write: 'Написать в Telegram', openAccount: 'Открыть аккаунт',
       remove: 'Удалить', removeUser: 'Удалить пользователя',
-      removeUserNote: 'Логин и пароль будут удалены навсегда, пользователь не сможет войти. Действие необратимо.',
+      removeUserNote: 'Аккаунт будет удалён навсегда, пользователь не сможет войти. Действие необратимо.',
       removeChannel: 'Удалить канал', removeChannelNote: 'Канал исчезнет из списка и больше не будет собираться. Собранные новости останутся в архиве.',
       removed: 'Удалено', rename: 'Изменить название', renameNote: 'Короткое название в приложении. Если оставить пустым, оно берётся из названия в Telegram.', save: 'Сохранить',
     },
@@ -295,7 +349,22 @@ const D = {
     auth: {
       tag: 'Uzbekistan economic news index', login: 'Login', loginPh: 'e.g. analyst.07',
       password: 'Password', passwordPh: 'Enter your password', showPw: 'Show password', hidePw: 'Hide password',
-      signIn: 'Sign in', noCreds: 'No credentials? Contact your ', contactLink: 'administrator', contactTail: '.',
+      signIn: 'Sign in',
+      ask: 'Ask for access', askText: 'No login or password needed: once the administrator approves, the app opens by itself.', askBtn: 'Send the request',
+      closed: 'Your previous request was closed. Send a new one if you still need access.',
+      waitTitle: 'Your request is being reviewed', waitText: 'As soon as the administrator gives you access, the app opens by itself. A message will arrive in the bot too.',
+      question: 'Have a question? Contact the ', contactLink: 'administrator', contactTail: '.',
+      havePw: 'Have a login and password? ', pwLink: 'Sign in with them', pwTitle: 'Sign in with a login and password',
+    },
+    web: {
+      title: 'Sign in with Telegram', note: 'No login or password needed.',
+      scan: 'Point your phone camera at the QR code.', tap: 'Open Telegram with the button below.',
+      start: 'In Telegram, tap START at the bottom.', pick: 'When the bot asks, tap this number:',
+      here: 'Open in Telegram on this computer', open: 'Open Telegram',
+      opened: 'Opened in Telegram. Tap this number in the bot:',
+      expired: 'The code is too old', expiredText: 'A code works for 3 minutes. Get a new one.',
+      denied: 'Sign-in cancelled', deniedText: 'Another number or “This isn’t me” was tapped in the bot.', again: 'Get a new code',
+      foot: 'No access yet? You can ask for it in the bot itself.',
     },
     err: {
       invalid: 'Wrong login or password.', locked: 'Too many attempts. Try again in 15 minutes.',
@@ -307,9 +376,11 @@ const D = {
       bad_handle: 'Invalid channel address.', exists: 'This channel is already in the list.',
       not_channel: 'No such public Telegram channel.',
       tg_unavailable: 'Could not reach Telegram. Try again later.',
-      last_channel: 'At least one channel must stay active.', no_account: 'No login found for this user.',
+      last_channel: 'At least one channel must stay active.', no_access: 'This account is no longer open to you. Ask for access.',
+      web_busy: 'Too many attempts. Try again in 10 minutes.',
       login_taken: 'This login is taken.', bad_login: 'The login does not meet the rules.', weak_password: 'The password does not meet the rules.',
-      no_request: 'The request has already been handled.', self: 'You cannot delete the login you are signed in with.', self_role: 'You cannot change the role of the login you are signed in with.', not_found: 'Not found. The list was refreshed.',
+      no_request: 'The request has already been handled.', self: 'You cannot delete your own account.', self_role: 'You cannot change your own role.',
+      self_link: 'You cannot make a link for your own account.', not_found: 'Not found. The list was refreshed.',
     },
     contact: {
       title: 'Contact the administrator', fullName: 'Full name', fullNamePh: 'First Last',
@@ -318,8 +389,9 @@ const D = {
       message: 'Message', messagePh: 'Optional', telegram: 'Telegram account', auto: 'automatic', send: 'Send',
       pending: 'Your previous request is being reviewed.',
     },
-    sent: { title: 'Request sent', text: 'You will get the administrator’s reply in this bot.', back: 'Back to sign-in' },
-    denied: { blocked: 'Account blocked', expired: 'Access expired', other: 'Sign in with another login' },
+    sent: { title: 'Request sent', text: 'You will get the administrator’s reply in this bot.' },
+    denied: { blocked: 'Account blocked', expired: 'Access expired', other: 'Sign in with another account',
+      web: 'Write to the administrator through the bot.' },
     outside: { text: 'Open the app in Telegram.' },
     retry: 'Try again', back: 'Back', close: 'Close', cancel: 'Cancel',
     admin: {
@@ -330,17 +402,24 @@ const D = {
       chanSince: 'since {d}', pause: 'Pause', resume: 'Resume',
       pauseNote: 'From the next daily collection the channel is left out of the index. Finished days do not change.',
       stats: { active: 'Active', pending: 'Pending', expired: 'Expired', blocked: 'Blocked' },
-      reject: 'Reject', approve: 'Create login',
+      reject: 'Reject', approve: 'Give access', approveNote: 'They are in at once and the bot tells them. No login or password needed.',
+      granted: 'Access given, the bot has told them', grantedQuiet: 'Access given, but the bot could not write to them. Tell them yourself.',
+      how: 'Way in', byLink: 'Link', byPw: 'Login and password', nameLabel: 'Full name', namePh: 'Optional',
+      linkNote: 'Send the link to the person. They are in as soon as they open it in Telegram, without a login or password.',
+      linkBtn: 'Create link', linkReady: 'The link is ready', copyLink: 'Copy link', share: 'Send in Telegram',
+      shareText: 'Your link to Sentiment Monitor',
+      linkOnce: 'Works once, until {d}. The first person to open it gets in, and the bot tells you who it was.',
+      relink: 'New sign-in link', relinkNote: 'For a changed Telegram account or a lost link. The current Telegram account is signed out; the old link and password stop working.',
+      linkUntil: 'Link until {d}', linkOver: 'Link too old',
       role: 'Role',
       term: 'Valid for', terms: { 30: '30 days', 90: '90 days', 0: 'No expiry' },
-      forRequest: 'Request: {name}', ready: 'Credentials ready',
+      ready: 'Credentials ready',
       newPassword: 'New password', copyLogin: 'Copy login', copyPassword: 'Copy password', copied: 'Copied',
       once: 'The password is shown only now. On first sign-in the login is linked to the Telegram account.',
-      delivered: 'Sent to the user via the bot.', notDelivered: 'Could not send via the bot — deliver it yourself.',
       resetNote: 'The old password no longer works; the user signs in again.',
       list: 'List', empty: 'No users yet.', notSignedIn: 'Not signed in yet',
       until: 'until {d}', noExpiry: 'no expiry',
-      reset: 'Reset password', extend: 'Extend access', changeRole: 'Change role', roleNote: 'The login and password stay the same.', block: 'Block', unblock: 'Unblock',
+      extend: 'Extend access', changeRole: 'Change role', roleNote: 'They stay signed in; only the sections they see change.', block: 'Block', unblock: 'Unblock',
       done: 'Saved', rejectNote: 'The user will be told via the bot.',
       markDone: 'Mark as done', markDoneNote: 'The user is not notified.',
       tabRequests: 'Requests', newUser: 'New user', createBtn: 'Create', auto: 'Automatic', manual: 'Manual',
@@ -357,7 +436,7 @@ const D = {
       requestsEmpty: 'No new requests', handled: 'Handled', statusDone: 'Done', statusRejected: 'Declined',
       write: 'Message on Telegram', openAccount: 'Open account',
       remove: 'Delete', removeUser: 'Delete user',
-      removeUserNote: 'The login and password are deleted for good; the user can no longer sign in. This cannot be undone.',
+      removeUserNote: 'The account is deleted for good; the user can no longer sign in. This cannot be undone.',
       removeChannel: 'Delete channel', removeChannelNote: 'The channel leaves the list and is no longer collected. Its collected posts stay in the archive.',
       removed: 'Deleted', rename: 'Rename', renameNote: 'The short name shown in the app. Leave it empty to take it from the Telegram title.', save: 'Save',
     },
@@ -539,7 +618,7 @@ export function setLang(l, { save = true } = {}) {
   document.documentElement.lang = l;
   if (!save) return;
   try { localStorage.setItem('uzei.lang', l); } catch (e) { /* storage blocked */ }
-  api('lang', { lang: l }).catch(() => {});         // the bot answers in the same language
+  if (inTelegram || onSessionEnd) api('lang', { lang: l }).catch(() => {});   // the bot answers in the same language
 }
 /** The language picked here wins; without one the bot's choice is used. */
 export function syncLang(serverLang) {
@@ -577,16 +656,23 @@ export function setBack(fn) {
 }
 
 // ----------------------------------------------------------------- API ----
-export async function api(action, body) {
-  const headers = { 'X-Telegram-Init-Data': (tg && tg.initData) || '' };
-  if (action) headers['Content-Type'] = 'application/json';
-  const res = await fetch(action ? `/api/index?action=${encodeURIComponent(action)}` : '/api/index', {
-    method: action ? 'POST' : 'GET', headers, body: action ? JSON.stringify(body || {}) : undefined,
-  });
+let onSessionEnd = null;    // in a browser, while signed in: what to do when the session turns out to be over
+export const watchSession = (fn) => { onSessionEnd = inTelegram ? null : fn; };
+
+async function request(query, body) {
+  const headers = inTelegram ? { 'X-Telegram-Init-Data': tg.initData } : { 'X-ESM-Web': '1' };
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch('/api/index' + query, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined });
   let data = {};
   try { data = await res.json(); } catch (e) { /* empty body */ }
+  if (res.status === 401 && onSessionEnd) { const ended = onSessionEnd; onSessionEnd = null; ended(); }
   return { ...data, status: res.status };
 }
+export const api = (action, body) => (action ? request('?action=' + encodeURIComponent(action), body || {}) : request(''));
+/** Signing in from a plain browser: begin | poll | logout (web.js). */
+export const web = (step, body) => request('?web=' + step, body || {});
+/** Leave: in Telegram the account waits for one tap, in a browser only this session ends. */
+export const signOut = () => (inTelegram ? api('logout') : web('logout'));
 export function errorText(r) {
   if (!r) return t('err.network');
   if (r.error && t('err.' + r.error) !== 'err.' + r.error) return t('err.' + r.error);
@@ -606,14 +692,25 @@ export function fmtWhen(iso) {
   if (diff === 1) return t('time.yesterday', { hm });
   return fmtDate(iso);
 }
-export function toast(text) {
+export function toast(text, ms = 1800) {
   document.querySelectorAll('.toast').forEach((n) => n.remove());
   const el = document.createElement('div');
   el.className = 'toast';
   el.setAttribute('role', 'status');
   el.textContent = text;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1800);
+  setTimeout(() => el.remove(), ms);
+}
+/** Two letters for an avatar: "Dilnoza Karimova" -> DK, "analyst.07" -> A7. */
+export function initials(name) {
+  const [, prefix, num] = /^([a-z]+)\.(\d+)$/.exec(name) || [];
+  if (prefix) return (prefix === 'admin' ? 'AD' : prefix.charAt(0).toUpperCase()) + parseInt(num, 10);
+  return String(name).split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('');
+}
+/** A t.me link: inside Telegram it opens in place, in a browser in a new tab. */
+export function openTelegram(url) {
+  if (!inTelegram) return window.open(url, '_blank', 'noopener');
+  try { tg.openTelegramLink(url); } catch (e) { window.open(url, '_blank'); }
 }
 export async function copy(text) {
   try { await navigator.clipboard.writeText(text); }

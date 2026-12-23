@@ -5,14 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Sentiment Monitor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230F1B2D'/%3E%3Cpath d='M8 23l6-6 5 4 9-10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='28' cy='11' r='2.6' fill='%236F97FF'/%3E%3C/svg%3E">
+<script>
+// Telegram opens the page with its data in the address (its script keeps a copy for the session). A plain browser
+// has none, and must not wait for telegram.org there: some office networks block it. The files load side by side
+// and run in this order (async = false); before the style sheets, which would hold this script up.
+(function () {
+  function load(src, type) {
+    var s = document.createElement('script');
+    s.src = src; s.type = type; s.async = false;
+    document.head.appendChild(s);
+  }
+  var data = location.hash;
+  try { data += sessionStorage.getItem('__telegram__initParams') || ''; } catch (e) { /* storage blocked */ }
+  if (data.indexOf('tgWebAppData') >= 0) load('https://telegram.org/js/telegram-web-app.js', 'text/javascript');
+  load('/js/app.js', 'module');
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/app.css">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <div id="root"><div class="boot"><span class="spinner"></span></div></div>
-<script type="module" src="/js/app.js"></script>
 </body>
 </html>

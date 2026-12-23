@@ -55,15 +55,25 @@ T = {
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Kirish",
         "login_text": "Bot va dashboard faqat ruxsat berilgan foydalanuvchilar uchun. "
-                      "Administrator bergan login va parol bilan kiring.",
-        "login_note": "Parol chatga yozilmaydi — u himoyalangan oynada kiritiladi.",
-        "login_btn": "Kirish",
+                      "Ruxsat so‘rang: administrator tasdiqlagach, shu yerga xabar keladi.",
+        "login_note": "Login va parol kerak emas.",
+        "login_btn": "Ruxsat so‘rash",
+        "back_title": "Hisobdan chiqqansiz",
+        "back_text": "Qaytish uchun tugmani bosing. Login va parol kerak emas.", "back_btn": "Qayta kirish",
+        "wait_title": "So‘rovingiz ko‘rib chiqilmoqda",
+        "wait_text": "Administrator ruxsat bergach, shu yerga xabar keladi.",
         "blocked_title": "Hisob bloklangan",
         "blocked_text": "Kirish uchun administratorga murojaat qiling.",
         "expired_title": "Kirish muddati tugagan",
         "expired_text": "Muddatni uzaytirish uchun administratorga murojaat qiling.",
         "contact_btn": "Administratorga murojaat",
-        "activated": "Hisob faollashtirildi",
+        "activated": "Hisob faollashtirildi", "access_given": "Ruxsat berildi",
+        "lang_ask": "Til / Язык / Language",
+        "invite_have": "Siz allaqachon kirgansiz. Havola ishlatilmadi: u yangi foydalanuvchi uchun.",
+        "invite_bad_title": "Havola ishlamaydi",
+        "invite_bad_text": "Havola ishlatilgan yoki muddati o‘tgan. Administratordan yangi havola oling "
+                           "yoki ruxsat so‘rang.",
+        "invite_used": "Taklif qabul qilindi", "f_role": "Rol",
         "morning": "Kunlik xulosa har kuni ertalab shu yerga keladi.",
         "login_role": "Login: {login}\nRol: {role}",
         "today": "Kunlik xulosa", "week": "Haftalik xulosa", "topics": "Mavzular", "top": "Asosiy xabarlar",
@@ -86,7 +96,7 @@ T = {
         "digest_turn_off": "Kunlik xulosani o‘chirish", "digest_turn_on": "Kunlik xulosani yoqish",
         "digest_done_on": "Kunlik xulosa yoqildi", "digest_done_off": "Kunlik xulosa o‘chirildi",
         "lang_btn": "Tilni o‘zgartirish", "lang_title": "Til", "logout_btn": "Hisobdan chiqish",
-        "logout_ask": "Hisobdan chiqasizmi? Qayta kirish uchun login va parol kerak bo‘ladi.",
+        "logout_ask": "Hisobdan chiqasizmi? Keyin bitta tugma bilan qayta kirasiz.",
         "logout_yes": "Chiqish", "cancel": "Bekor qilish",
         "owner_stays": "Bot egasi hisobdan chiqmaydi.",
         "help": "<b>Buyruqlar</b>\n/today — kunlik xulosa\n/week — haftalik xulosa\n/topics — kun mavzulari\n"
@@ -94,13 +104,16 @@ T = {
         "unknown": "Buyruq tushunilmadi. Buyruqlar ro‘yxati: /help",
         "admin_moved": "Foydalanuvchilar va murojaatlar admin panelida boshqariladi.",
         "new_request": "Yangi murojaat",
-        "creds_title": "Kirish ma’lumoti", "creds_password": "Parol: {x}",
-        "creds_note": "Kirish uchun quyidagi tugmani bosing. Login faqat shu Telegram hisobida ishlaydi.",
-        "web_code": "Brauzer orqali kirish kodi: {code}\n2 daqiqa amal qiladi.",
-        "web_code_note": "Agar siz kirmayotgan bo‘lsangiz, kodni hech kimga bermang va parolni almashtiring.",
-        "web_signed_in": "Brauzerdan tizimga kirildi",
+        "web_title": "Brauzerdan kirish",
+        "web_pick": "Saytda ko‘rinib turgan raqamni bosing.",
+        "web_pick_note": "Saytni hozir o‘zingiz ochmagan bo‘lsangiz, «Bu men emasman» tugmasini bosing.",
         "web_not_me": "Bu men emasman",
-        "web_ended": "Barcha brauzer seanslari yopildi. Parolni almashtirish uchun administratorga murojaat qiling.",
+        "web_signed_in": "Brauzerdan kirdingiz", "web_back": "Saytga qayting, u o‘zi ochiladi.",
+        "web_wrong": "Raqam mos kelmadi, kirish bekor qilindi. Saytda yangi kod oling va qayta urinib ko‘ring.",
+        "web_refused": "Kirish rad etildi. Hisobingizga hech kim kirmadi.",
+        "web_gone": "Bu havola endi ishlamaydi. Saytda yangi kod oling.",
+        "web_off_btn": "Brauzerdan chiqish",
+        "web_ended": "Barcha brauzer seanslari yopildi.",
         "rejected": "Kirish so‘rovingiz rad etildi.",
         "no_app": "Mini App hali ulanmagan.",
         "roles": {"admin": "Admin", "analyst": "Analitik", "economist": "Iqtisodchi", "leader": "Rahbariyat"},
@@ -134,16 +147,26 @@ T = {
         "about": "Каждый день — показатели Внимание (EAI) и Настроение (ESI), темы и главные новости.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Вход",
-        "login_text": "Бот и дашборд доступны только авторизованным пользователям. "
-                      "Войдите с логином и паролем, выданными администратором.",
-        "login_note": "Пароль не пишется в чат — он вводится в защищённом окне.",
-        "login_btn": "Войти",
+        "login_text": "Бот и дашборд доступны только тем, кому дан доступ. "
+                      "Запросите его: когда администратор подтвердит, сообщение придёт сюда.",
+        "login_note": "Логин и пароль не нужны.",
+        "login_btn": "Запросить доступ",
+        "back_title": "Вы вышли из аккаунта",
+        "back_text": "Чтобы вернуться, нажмите кнопку. Логин и пароль не нужны.", "back_btn": "Войти снова",
+        "wait_title": "Запрос на рассмотрении",
+        "wait_text": "Когда администратор даст доступ, сообщение придёт сюда.",
         "blocked_title": "Аккаунт заблокирован",
         "blocked_text": "Чтобы получить доступ, обратитесь к администратору.",
         "expired_title": "Срок доступа истёк",
         "expired_text": "Чтобы продлить доступ, обратитесь к администратору.",
         "contact_btn": "Написать администратору",
-        "activated": "Аккаунт активирован",
+        "activated": "Аккаунт активирован", "access_given": "Доступ открыт",
+        "lang_ask": "Til / Язык / Language",
+        "invite_have": "Вы уже вошли. Ссылка не использована: она для нового пользователя.",
+        "invite_bad_title": "Ссылка не работает",
+        "invite_bad_text": "Ссылка уже использована или устарела. Попросите у администратора новую "
+                           "или запросите доступ.",
+        "invite_used": "Приглашение принято", "f_role": "Роль",
         "morning": "Итоги дня будут приходить сюда каждое утро.",
         "login_role": "Логин: {login}\nРоль: {role}",
         "today": "Итоги дня", "week": "Итоги недели", "topics": "Темы", "top": "Главные новости",
@@ -166,7 +189,7 @@ T = {
         "digest_turn_off": "Выключить итоги дня", "digest_turn_on": "Включить итоги дня",
         "digest_done_on": "Итоги дня включены", "digest_done_off": "Итоги дня выключены",
         "lang_btn": "Сменить язык", "lang_title": "Язык", "logout_btn": "Выйти из аккаунта",
-        "logout_ask": "Выйти из аккаунта? Для повторного входа понадобятся логин и пароль.",
+        "logout_ask": "Выйти из аккаунта? Вернуться можно будет одной кнопкой.",
         "logout_yes": "Выйти", "cancel": "Отмена",
         "owner_stays": "Владелец бота не выходит из аккаунта.",
         "help": "<b>Команды</b>\n/today — итоги дня\n/week — итоги недели\n/topics — темы дня\n"
@@ -174,13 +197,16 @@ T = {
         "unknown": "Команда не распознана. Список команд: /help",
         "admin_moved": "Пользователи и обращения управляются в админ-панели.",
         "new_request": "Новое обращение",
-        "creds_title": "Данные для входа", "creds_password": "Пароль: {x}",
-        "creds_note": "Нажмите кнопку ниже, чтобы войти. Логин работает только в этом аккаунте Telegram.",
-        "web_code": "Код для входа через браузер: {code}\nДействует 2 минуты.",
-        "web_code_note": "Если это не вы, никому не сообщайте код и смените пароль.",
-        "web_signed_in": "Выполнен вход через браузер",
+        "web_title": "Вход через браузер",
+        "web_pick": "Нажмите число, которое показано на сайте.",
+        "web_pick_note": "Если вы сейчас не открывали сайт, нажмите «Это не я».",
         "web_not_me": "Это не я",
-        "web_ended": "Все сеансы в браузере завершены. Чтобы сменить пароль, обратитесь к администратору.",
+        "web_signed_in": "Вы вошли через браузер", "web_back": "Вернитесь на сайт, он откроется сам.",
+        "web_wrong": "Число не совпало, вход отменён. Получите на сайте новый код и попробуйте снова.",
+        "web_refused": "Вход отклонён. В ваш аккаунт никто не вошёл.",
+        "web_gone": "Эта ссылка больше не работает. Получите на сайте новый код.",
+        "web_off_btn": "Выйти в браузере",
+        "web_ended": "Все сеансы в браузере завершены.",
         "rejected": "Ваш запрос на доступ отклонён.",
         "no_app": "Mini App ещё не подключено.",
         "roles": {"admin": "Админ", "analyst": "Аналитик", "economist": "Экономист", "leader": "Руководство"},
@@ -214,16 +240,26 @@ T = {
         "about": "Every day: the Attention (EAI) and Sentiment (ESI) indicators, topics and top posts.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Sign in",
-        "login_text": "The bot and dashboard are for authorised users only. "
-                      "Sign in with the login and password issued by the administrator.",
-        "login_note": "The password is never typed in the chat — it is entered in a protected window.",
-        "login_btn": "Sign in",
+        "login_text": "The bot and dashboard are only for people who have been given access. "
+                      "Ask for it: once the administrator approves, a message will arrive here.",
+        "login_note": "No login or password is needed.",
+        "login_btn": "Ask for access",
+        "back_title": "You are signed out",
+        "back_text": "Tap the button to come back. No login or password is needed.", "back_btn": "Sign in again",
+        "wait_title": "Your request is being reviewed",
+        "wait_text": "Once the administrator gives you access, a message will arrive here.",
         "blocked_title": "Account blocked",
         "blocked_text": "Contact the administrator to get access.",
         "expired_title": "Access expired",
         "expired_text": "Contact the administrator to extend your access.",
         "contact_btn": "Contact the administrator",
-        "activated": "Account activated",
+        "activated": "Account activated", "access_given": "Access granted",
+        "lang_ask": "Til / Язык / Language",
+        "invite_have": "You are already signed in. The link was not used: it is for a new user.",
+        "invite_bad_title": "This link does not work",
+        "invite_bad_text": "The link has been used or is too old. Get a new one from the administrator, "
+                           "or ask for access.",
+        "invite_used": "Invitation accepted", "f_role": "Role",
         "morning": "The daily summary will arrive here every morning.",
         "login_role": "Login: {login}\nRole: {role}",
         "today": "Daily summary", "week": "Weekly summary", "topics": "Topics", "top": "Top posts",
@@ -246,7 +282,7 @@ T = {
         "digest_turn_off": "Turn off daily summary", "digest_turn_on": "Turn on daily summary",
         "digest_done_on": "Daily summary turned on", "digest_done_off": "Daily summary turned off",
         "lang_btn": "Change language", "lang_title": "Language", "logout_btn": "Sign out",
-        "logout_ask": "Sign out? You will need your login and password to sign in again.",
+        "logout_ask": "Sign out? You can come back with one tap.",
         "logout_yes": "Sign out", "cancel": "Cancel",
         "owner_stays": "The bot owner does not sign out.",
         "help": "<b>Commands</b>\n/today — daily summary\n/week — weekly summary\n/topics — topics of the day\n"
@@ -254,13 +290,16 @@ T = {
         "unknown": "Command not recognised. List of commands: /help",
         "admin_moved": "Users and requests are managed in the admin panel.",
         "new_request": "New request",
-        "creds_title": "Sign-in details", "creds_password": "Password: {x}",
-        "creds_note": "Tap the button below to sign in. The login works only in this Telegram account.",
-        "web_code": "Browser sign-in code: {code}\nValid for 2 minutes.",
-        "web_code_note": "If this is not you, do not share the code and change your password.",
-        "web_signed_in": "Signed in from a browser",
-        "web_not_me": "This wasn't me",
-        "web_ended": "All browser sessions are closed. To change your password, contact the administrator.",
+        "web_title": "Browser sign-in",
+        "web_pick": "Tap the number shown on the website.",
+        "web_pick_note": "If you have not just opened the website yourself, tap “This isn't me”.",
+        "web_not_me": "This isn't me",
+        "web_signed_in": "You are signed in from a browser", "web_back": "Go back to the website, it opens by itself.",
+        "web_wrong": "The number did not match, so the sign-in was cancelled. Get a new code on the website and try again.",
+        "web_refused": "Sign-in refused. Nobody got into your account.",
+        "web_gone": "This link no longer works. Get a new code on the website.",
+        "web_off_btn": "Sign out of the browser",
+        "web_ended": "All browser sessions are closed.",
         "rejected": "Your access request was declined.",
         "no_app": "The Mini App is not connected yet.",
         "roles": {"admin": "Admin", "analyst": "Analyst", "economist": "Economist", "leader": "Leadership"},
@@ -710,6 +749,8 @@ def welcome_text(lang, em=None, with_pick=True):
 
 
 def gate_text(state, lang, em=None):
+    """Not in: login (ask for access) | back (signed out, one tap away) | wait (the request is sent) |
+    invite_bad | blocked | expired."""
     if state == "login":
         return (f"{ic(em, 'lock')}<b>{escape(tr(lang, 'login_title'))}</b>\n{escape(tr(lang, 'login_text'))}\n\n"
                 f"<i>{escape(tr(lang, 'login_note'))}</i>")
@@ -719,6 +760,9 @@ def gate_text(state, lang, em=None):
 
 def activated_text(acc, lang, em=None):
     role = tr(lang, "roles").get(acc["role"], acc["role"])
+    if not acc.get("password_hash"):                     # let in by Telegram account: there is no login to tell
+        return (f"{ic(em, 'check')}<b>{escape(tr(lang, 'access_given'))}</b>\n{escape(tr(lang, 'me_role', x=role))}\n"
+                + escape(tr(lang, "morning")))
     return (f"{ic(em, 'check')}<b>{escape(tr(lang, 'activated'))}</b>\n"
             + tr(lang, "login_role", login=f"<code>{escape(acc['login'])}</code>", role=escape(role)) + "\n"
             + escape(tr(lang, "morning")))
@@ -736,8 +780,9 @@ def me_text(acc, digest, lang, em=None):
     if acc.get("owner"):
         lines.append(escape(tr(lang, "me_owner")))
     else:
-        lines.append(tr(lang, "me_login", x=f"<code>{escape(acc['login'])}</code>") + " · "
-                     + escape(tr(lang, "me_role", x=tr(lang, "roles").get(acc["role"], acc["role"]))))
+        role = escape(tr(lang, "me_role", x=tr(lang, "roles").get(acc["role"], acc["role"])))
+        lines.append(tr(lang, "me_login", x=f"<code>{escape(acc['login'])}</code>") + " · " + role
+                     if acc.get("password_hash") else role)
         until = acc.get("expires_at")
         lines.append(escape(tr(lang, "me_until", x=until.strftime("%d.%m.%Y")) if until else tr(lang, "me_forever")))
     lines.append(escape(tr(lang, "lang_title")) + ": " + LANG_NAMES[lang] + " · "

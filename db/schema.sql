@@ -5,8 +5,8 @@
 -- Access model: the backend (bot webhook + mini-app API) connects with the
 -- Supabase SERVICE ROLE key and enforces per-user roles in code. RLS is enabled
 -- with NO public policies, so the anon/public key cannot read anything — data is
--- reachable only through the backend. Users sign in with a login + password that an
--- admin creates (accounts table); roles analyst / economist / admin / leader.
+-- reachable only through the backend. An admin lets a person's Telegram account in (an
+-- approved request or a one-time link; accounts table); roles analyst / economist / admin / leader.
 -- =====================================================================
 
 -- ---------- raw scraped messages -------------------------------------
@@ -66,12 +66,12 @@ create table if not exists indices (
     primary key (period_type, period)
 );
 
--- ---------- access: logins an admin creates (app/api/_auth.py) -------
+-- ---------- access: people an admin let in (app/api/_auth.py) --------
 -- The backend also creates these on its first request (same DDL).
 create table if not exists accounts (
     id             bigserial primary key,
     login          text        not null unique,
-    password_hash  text        not null,
+    password_hash  text        not null,       -- '' = no password: only their Telegram account opens it
     role           text        not null check (role in ('analyst','economist','admin','leader')),
     status         text        not null default 'active' check (status in ('active','blocked')),
     expires_at     timestamptz,
@@ -88,8 +88,18 @@ create table if not exists accounts (
     bound_at       timestamptz,
     last_seen_at   timestamptz,
     failed_logins  integer     not null default 0,
-    locked_until   timestamptz
+    locked_until   timestamptz,
+    view_role      text,                  -- an admin's chosen view: another role's eyes; null = their own
+    quick_tg       bigint,                -- the Telegram account that may come back with one tap after a sign-out
+    invite_hash    text,                  -- sha256 of the one-time invitation link's token
+    invite_until   timestamptz
 );
+-- for a database made before these columns existed
+alter table accounts add column if not exists view_role text;
+alter table accounts add column if not exists quick_tg bigint;
+alter table accounts add column if not exists invite_hash text;
+alter table accounts add column if not exists invite_until timestamptz;
+create unique index if not exists idx_accounts_invite on accounts (invite_hash);
 create table if not exists access_requests (
     id             bigserial primary key,
     telegram_id    bigint      not null,

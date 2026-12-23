@@ -1,72 +1,62 @@
 """
-Signing in from a plain browser (https://esm.pul-kredit.uz), on the own server only (WEB_LOGIN=on).
+Signing in from a plain browser (https://esm.pul-kredit.uz) without a login or a password, on the
+own server only (WEB_LOGIN=on). Telegram says who the person is, as in the Mini App.
 
-1. Login + password: the same account as in Telegram. The bot sends a 6-digit code to the
-   Telegram account the login is bound to, so the login must have been used in Telegram once.
-2. The code: valid for 2 minutes, one use, 5 tries. Right code -> a session cookie.
+1. The page asks for a sign-in request (begin) and shows a QR code, a button and a two-digit
+   number. The QR code and the button hold a link to the bot; the browser also gets a secret of
+   its own, which is not in the link.
+2. The person opens the link in Telegram and the bot asks which of three numbers the page shows
+   (open_link, answer). Another number or "Bu men emasman" cancels the request.
+3. The page has been asking all along (poll) and now gets a session cookie.
 
-The session stands for that Telegram account: everything after it (role, view, block, expiry)
-is checked exactly as for the Mini App. It ends after 8 hours idle or 24 hours in all, on
-sign-out, with "Bu men emasman" in the bot, or as soon as the account is no longer bound to that
-Telegram account (password reset, sign-out in Telegram, deletion).
+Why a number: a bare link could be sent to somebody else ("open this"), and their tap would let the
+sender in as them. Only the person in front of the page sees the number. A link seen by others is
+harmless: it can only confirm a sign-in, never receive it.
 
-The owner (BOT_ADMIN_ID) has no account: they sign in as "admin" with a browser password they
-set in the Mini App; its code goes to their Telegram.
+The session stands for that Telegram account: everything after it (role, view, block, expiry) is
+checked exactly as for the Mini App. It ends after a week without use or 30 days in all, on
+sign-out, with the button in the bot, or as soon as the account is no longer bound to that Telegram
+account (sign-out in Telegram, a new link or password, deletion).
 
-Only hashes are stored: of the challenge the browser holds, of the code (keyed by the challenge,
-so a copy of the database cannot be brute-forced) and of the session cookie.
-All functions take `q(sql, params=(), one=False)`, the app's query helper.
+Only hashes of the tokens are stored. All functions take `q(sql, params=(), one=False)`, the app's
+query helper.
 """
 import hashlib
-import hmac
-import json
+import random
 import secrets
 
-import _auth as auth
-
-CODE_TTL_S = 120                     # the code works for 2 minutes
-CODE_TRIES = 5                       # wrong codes before it is cancelled
-RESEND_AFTER_S = 30                  # "send a new code" opens after this
-CODES_MAX, CODES_WINDOW_MIN = 3, 10  # codes per Telegram account per window
-IDLE_H, MAX_H = 8, 24                # a session ends after 8 h idle or 24 h in all
-IP_MAX_FAILS, IP_LOCK_MIN = 20, 30   # wrong passwords or codes from one address
-OWNER_LOGIN = "admin"
-OWNER_KEY = "owner_web_password"     # bot_settings row: the owner's browser password (a hash)
+REQUEST_TTL_S = 180                      # a QR code works for 3 minutes
+CONFIRMED_TTL_S = 300                    # once confirmed, the page has 5 minutes to come back from Telegram and ask
+REQUESTS_MAX, REQUESTS_WINDOW_MIN = 60, 10   # sign-in pages per address (an office shares one)
+IDLE_H, MAX_H = 7 * 24, 30 * 24          # a session ends after a week without use or 30 days in all
 COOKIE = "esm_session"
 
 SCHEMA = """
-create table if not exists web_challenges (
-    id           text        primary key,          -- sha256 of the token the browser holds
-    telegram_id  bigint      not null,
-    account_id   bigint,                            -- null for the owner
-    code_hash    text        not null,
+create table if not exists web_requests (
+    no           bigserial   primary key,
+    browser      text        not null unique,       -- sha256 of the secret the browser holds
+    link         text        not null unique,       -- sha256 of the token in the link to the bot
+    number       integer     not null,              -- on the page; to be picked in the bot
+    state        text        not null default 'new' check (state in ('new','opened','ok','used','no')),
+    telegram_id  bigint,                             -- who opened the link
+    account_id   bigint,                             -- null for the owner
     expires_at   timestamptz not null,
-    tries        integer     not null default 0,
-    sends        integer     not null default 1,
-    sent_at      timestamptz not null default now(),
-    used         boolean     not null default false,
+    ip           text,
+    agent        text,
     created_at   timestamptz not null default now()
 );
-create index if not exists idx_web_challenges_tg on web_challenges (telegram_id, created_at);
 create table if not exists web_sessions (
-    id            text        primary key,         -- sha256 of the cookie
+    id            text        primary key,          -- sha256 of the cookie
     telegram_id   bigint      not null,
-    account_id    bigint,                           -- null for the owner
+    account_id    bigint,                            -- null for the owner
     created_at    timestamptz not null default now(),
     last_seen_at  timestamptz not null default now(),
     ip            text,
     agent         text
 );
 create index if not exists idx_web_sessions_tg on web_sessions (telegram_id);
-create table if not exists web_failures (
-    ip            text        primary key,
-    failures      integer     not null default 0,
-    last_at       timestamptz not null default now(),
-    locked_until  timestamptz
-);
-alter table web_challenges enable row level security;
-alter table web_sessions   enable row level security;
-alter table web_failures   enable row level security;
+alter table web_requests enable row level security;
+alter table web_sessions enable row level security;
 """
 
 
@@ -74,179 +64,123 @@ def _h(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _code_hash(token, code):
-    return hmac.new(token.encode(), code.encode(), hashlib.sha256).hexdigest()
-
-
-def _new_code():
-    return "%06d" % secrets.randbelow(10 ** 6)
-
-
-# ------------------------------------------------------------ addresses ----
-def _ip_locked(q, ip):
-    row = q("select locked_until from web_failures where ip=%s", (ip,), one=True) if ip else None
-    return bool(row and row["locked_until"] and row["locked_until"] > auth.now())
-
-
-def _ip_fail(q, ip):
-    if not ip:
-        return
-    q("""insert into web_failures (ip, failures, last_at) values (%s, 1, now())
-         on conflict (ip) do update set
-           failures = case when web_failures.last_at < now() - interval '1 hour'
-                           then 1 else web_failures.failures + 1 end,
-           last_at = now()""", (ip,))
-    q("""update web_failures set locked_until = now() + make_interval(mins => %s)
-         where ip=%s and failures >= %s""", (IP_LOCK_MIN, ip, IP_MAX_FAILS))
+def _token(value):
+    """A token as it came from outside, or None when it cannot be one of ours."""
+    return value if isinstance(value, str) and 16 <= len(value) <= 64 else None
 
 
 def _cleanup(q):
-    q("delete from web_challenges where created_at < now() - interval '1 day'")
+    q("delete from web_requests where created_at < now() - interval '1 day'")
     q("""delete from web_sessions where last_seen_at < now() - make_interval(hours => %s)
            or created_at < now() - make_interval(hours => %s)""", (IDLE_H, MAX_H))
-    q("delete from web_failures where last_at < now() - interval '1 day'")
-
-
-# ------------------------------------------------------ owner password -----
-def owner_password_set(q):
-    row = q("select value from bot_settings where key=%s", (OWNER_KEY,), one=True)
-    return bool(row and isinstance(row["value"], dict) and row["value"].get("hash"))
-
-
-def set_owner_password(q, password, owner_id):
-    """The owner's browser password (same rules as an admin-typed one). Ends their open sessions."""
-    password = str(password or "")
-    if auth.password_problems(password, OWNER_LOGIN):
-        return {"ok": False, "error": "weak_password"}
-    q("""insert into bot_settings (key, value) values (%s, %s::jsonb)
-         on conflict (key) do update set value = excluded.value, changed_at = now()""",
-      (OWNER_KEY, json.dumps({"hash": auth.hash_password(password)})))
-    end_all(q, owner_id)
-    return {"ok": True}
-
-
-def _owner_hash(q):
-    row = q("select value from bot_settings where key=%s", (OWNER_KEY,), one=True)
-    return (row["value"].get("hash") if row and isinstance(row["value"], dict) else None) or None
 
 
 # ------------------------------------------------------------- sign in -----
-def _codes_left(q, tg_id):
-    row = q("""select coalesce(sum(sends), 0) n from web_challenges
-               where telegram_id=%s and created_at > now() - make_interval(mins => %s)""",
-            (tg_id, CODES_WINDOW_MIN), one=True)
-    return CODES_MAX - row["n"]
-
-
-def start(q, login_name, password, ip, owner_id):
-    """Step 1. {"ok", "token", "code", "telegram_id"} - the caller sends the code - or an error:
-    invalid | locked | blocked | expired | not_bound | too_many. Unknown login and wrong password
-    answer alike and take the same time."""
+def begin(q, ip, agent):
+    """A new sign-in request: {"ok", "token" (the browser's secret), "link" (for the bot), "number"}
+    or the error web_busy."""
     _cleanup(q)
-    login_name = auth._clean(login_name, 64).lower()
-    password = str(password or "")[:128]
-    if _ip_locked(q, ip):
-        return {"ok": False, "error": "locked"}
-    if owner_id and login_name == OWNER_LOGIN:
-        stored = _owner_hash(q)
-        if not auth.check_password(password, stored or auth._dummy_hash()) or not stored:
-            _ip_fail(q, ip)
-            return {"ok": False, "error": "invalid"}
-        tg_id, acc_id = int(owner_id), None
-    else:
-        acc = q("select * from accounts where lower(login)=%s", (login_name,), one=True) if login_name else None
-        if acc and acc["locked_until"] and acc["locked_until"] > auth.now():
-            return {"ok": False, "error": "locked"}
-        if not auth.check_password(password, acc["password_hash"] if acc else auth._dummy_hash()) or not acc:
-            _ip_fail(q, ip)
-            if acc:
-                q("""update accounts set failed_logins = failed_logins + 1,
-                       locked_until = case when failed_logins + 1 >= %s
-                                           then now() + make_interval(mins => %s) else locked_until end
-                     where id=%s""", (auth.LOGIN_MAX_FAILS, auth.LOGIN_LOCK_MIN, acc["id"]))
-            return {"ok": False, "error": "invalid"}
-        if acc["status"] == "blocked":
-            return {"ok": False, "error": "blocked"}
-        if auth._expired(acc):
-            return {"ok": False, "error": "expired"}
-        if not acc["telegram_id"]:
-            return {"ok": False, "error": "not_bound"}
-        q("update accounts set failed_logins=0, locked_until=null where id=%s", (acc["id"],))
-        tg_id, acc_id = acc["telegram_id"], acc["id"]
-    if _codes_left(q, tg_id) <= 0:
-        return {"ok": False, "error": "too_many"}
-    q("update web_challenges set used=true where telegram_id=%s and not used", (tg_id,))  # one at a time
-    token, code = secrets.token_urlsafe(24), _new_code()
-    q("""insert into web_challenges (id, telegram_id, account_id, code_hash, expires_at)
-         values (%s, %s, %s, %s, now() + make_interval(secs => %s))""",
-      (_h(token), tg_id, acc_id, _code_hash(token, code), CODE_TTL_S))
-    return {"ok": True, "token": token, "code": code, "telegram_id": tg_id}
+    ip = (ip or "")[:64]
+    recent = q("select count(*) n from web_requests where ip=%s and created_at > now() - make_interval(mins => %s)",
+               (ip, REQUESTS_WINDOW_MIN), one=True)["n"]
+    if recent >= REQUESTS_MAX:
+        return {"ok": False, "error": "web_busy"}
+    browser, link, number = secrets.token_urlsafe(32), secrets.token_urlsafe(24), 10 + secrets.randbelow(90)
+    q("""insert into web_requests (browser, link, number, expires_at, ip, agent)
+         values (%s, %s, %s, now() + make_interval(secs => %s), %s, %s)""",
+      (_h(browser), _h(link), number, REQUEST_TTL_S, ip, (agent or "")[:300]))
+    return {"ok": True, "token": browser, "link": link, "number": number}
 
 
-def _challenge(q, token):
-    if not isinstance(token, str) or not 16 <= len(token) <= 64:
+def _choices(number, seed):
+    """Three numbers to pick from, the right one among them. The same ones every time the link is
+    opened, so opening it twice does not tell which is right."""
+    rnd = random.Random(seed)
+    out = {number}
+    while len(out) < 3:
+        out.add(rnd.randint(10, 99))
+    out = sorted(out)
+    rnd.shuffle(out)
+    return out
+
+
+def open_link(q, link, tg_id):
+    """A signed-in person opened the link in the bot -> the request with the numbers to offer, or None:
+    unknown, too old, already finished, or opened by somebody else."""
+    if not _token(link):
         return None
-    return q("select *, expires_at <= now() as stale, sent_at > now() - make_interval(secs => %s) as recent "
-             "from web_challenges where id=%s", (RESEND_AFTER_S, _h(token)), one=True)
+    row = q("""update web_requests set state='opened', telegram_id=%s
+               where link=%s and expires_at > now() and (state='new' or (state='opened' and telegram_id=%s))
+               returning no, number, link, agent""", (tg_id, _h(link), tg_id), one=True)
+    if row:
+        row["choices"] = _choices(row.pop("number"), row.pop("link"))
+    return row
 
 
-def resend(q, token):
-    """A new code for the same challenge: after 30 s, within the per-account limit."""
-    ch = _challenge(q, token)
-    if not ch or ch["used"]:
-        return {"ok": False, "error": "no_challenge"}
-    if ch["recent"]:
-        return {"ok": False, "error": "wait"}
-    if _codes_left(q, ch["telegram_id"]) <= 0:
-        return {"ok": False, "error": "too_many"}
-    code = _new_code()
-    q("""update web_challenges set code_hash=%s, expires_at = now() + make_interval(secs => %s),
-           tries=0, sends = sends + 1, sent_at = now() where id=%s""",
-      (_code_hash(token, code), CODE_TTL_S, ch["id"]))
-    return {"ok": True, "code": code, "telegram_id": ch["telegram_id"]}
-
-
-def cancel(q, token):
-    """The code could not be delivered: the challenge is closed."""
-    q("update web_challenges set used=true where id=%s", (_h(token),))
+def answer(q, no, tg_id, number, account_id):
+    """Their pick in the bot (0 = "Bu men emasman") -> {"ok": was it the right number, "agent"}, or None
+    when it is too late. One pick only: a wrong one cancels the request."""
+    return q("""update web_requests set
+                  state = case when number=%s then 'ok' else 'no' end, account_id=%s,
+                  expires_at = greatest(expires_at, now() + make_interval(secs => %s))
+                where no=%s and telegram_id=%s and state='opened' and expires_at > now()
+                returning state='ok' as ok, agent""",
+             (number, account_id, CONFIRMED_TTL_S, no, tg_id), one=True)
 
 
 def _still_bound(q, tg_id, acc_id, owner_id):
     if acc_id is None:
         return bool(owner_id) and str(tg_id) == str(owner_id)
-    row = q("select 1 x from accounts where id=%s and telegram_id=%s", (acc_id, tg_id), one=True)
-    return bool(row)
+    return bool(q("select 1 x from accounts where id=%s and telegram_id=%s", (acc_id, tg_id), one=True))
 
 
-def verify(q, token, code, ip, agent, owner_id):
-    """Step 2. {"ok", "session", "telegram_id"} or an error: no_challenge | code_expired | bad_code |
-    locked. The code is cancelled after 5 wrong tries."""
-    if _ip_locked(q, ip):
-        return {"ok": False, "error": "locked"}
-    ch = _challenge(q, token)
-    if not ch or ch["used"]:
-        return {"ok": False, "error": "no_challenge"}
-    if ch["stale"] or ch["tries"] >= CODE_TRIES:
-        return {"ok": False, "error": "code_expired"}
-    code = "".join(ch_ for ch_ in str(code or "") if ch_.isdigit())[:6]
-    if not hmac.compare_digest(_code_hash(token, code), ch["code_hash"]):
-        _ip_fail(q, ip)
-        row = q("update web_challenges set tries = tries + 1 where id=%s returning tries", (ch["id"],), one=True)
-        return {"ok": False, "error": "code_expired" if row["tries"] >= CODE_TRIES else "bad_code",
-                "tries_left": max(0, CODE_TRIES - row["tries"])}
-    q("update web_challenges set used=true where id=%s", (ch["id"],))
-    if not _still_bound(q, ch["telegram_id"], ch["account_id"], owner_id):
-        return {"ok": False, "error": "no_challenge"}
+def poll(q, token, ip, agent, owner_id):
+    """The waiting page: {"ok", "state": new | opened}, then once {"ok", "session"}; or an error:
+    web_expired | web_denied."""
+    row = q("select *, expires_at <= now() as stale from web_requests where browser=%s",
+            (_h(token),), one=True) if _token(token) else None
+    if not row or row["state"] == "used":
+        return {"ok": False, "error": "web_expired"}
+    if row["state"] == "no":
+        return {"ok": False, "error": "web_denied"}
+    if row["stale"]:
+        return {"ok": False, "error": "web_expired"}
+    if row["state"] != "ok":
+        return {"ok": True, "state": row["state"]}
+    won = q("update web_requests set state='used' where no=%s and state='ok' returning no", (row["no"],), one=True)
+    if not won or not _still_bound(q, row["telegram_id"], row["account_id"], owner_id):
+        return {"ok": False, "error": "web_expired"}
     session = secrets.token_urlsafe(32)
     q("insert into web_sessions (id, telegram_id, account_id, ip, agent) values (%s, %s, %s, %s, %s)",
-      (_h(session), ch["telegram_id"], ch["account_id"], (ip or "")[:64] or None, (agent or "")[:300] or None))
-    return {"ok": True, "session": session, "telegram_id": ch["telegram_id"]}
+      (_h(session), row["telegram_id"], row["account_id"], (ip or "")[:64] or None, (agent or "")[:300] or None))
+    return {"ok": True, "session": session}
+
+
+def qr(text):
+    """The QR code of a text for the page to draw: {"size", "path" (SVG, one unit a module)}, or None
+    without the library: the button beside it does the same."""
+    try:
+        import segno
+    except ImportError:
+        return None
+    rows = [bytes(r) for r in segno.make(text, error="m", micro=False).matrix]
+    path = []
+    for y, row in enumerate(rows):
+        x = 0
+        while x < len(row):
+            run = 0
+            while x + run < len(row) and row[x + run]:
+                run += 1
+            if run:
+                path.append(f"M{x} {y}h{run}v1h-{run}z")
+            x += run or 1
+    return {"size": len(rows), "path": "".join(path)}
 
 
 # ------------------------------------------------------------- sessions ----
 def session_user(q, session, owner_id):
     """The Telegram id a session cookie stands for, or None (unknown, idle, too old, unbound)."""
-    if not isinstance(session, str) or not 32 <= len(session) <= 64:
+    if not _token(session):
         return None
     s = q("""select * from web_sessions where id=%s
                and last_seen_at > now() - make_interval(hours => %s)
@@ -266,15 +200,15 @@ def end(q, session):
 
 
 def end_all(q, tg_id):
-    """Every browser session of a Telegram account ("Bu men emasman", a new owner password)."""
+    """Every browser session of a Telegram account (the button in the bot), and any request it is confirming."""
     row = q("""with gone as (delete from web_sessions where telegram_id=%s returning 1)
                select count(*) n from gone""", (tg_id,), one=True)
-    q("update web_challenges set used=true where telegram_id=%s and not used", (tg_id,))
+    q("update web_requests set state='no' where telegram_id=%s and state in ('opened','ok')", (tg_id,))
     return row["n"]
 
 
 def device(agent):
-    """'Chrome / Windows' from a User-Agent, for the sign-in notice."""
+    """'Chrome / Windows' from a User-Agent, for the bot's messages."""
     a = agent or ""
     browser = next((name for key, name in (("Edg/", "Edge"), ("OPR/", "Opera"), ("YaBrowser", "Yandex"),
                                            ("Firefox/", "Firefox"), ("Chrome/", "Chrome"),

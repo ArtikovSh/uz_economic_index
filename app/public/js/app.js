@@ -1,17 +1,17 @@
-// Mini App entry: asks the server who the Telegram user is and opens the right screen.
-import { api, applyTheme, errorText, syncLang, tg } from './lib.js';
-import { renderContact, renderDenied, renderError, renderLogin, renderOutside, renderSent } from './screens.js';
+// Entry of the Mini App and of the browser version: asks the server who this is and opens the right screen.
+import { api, applyTheme, errorText, inTelegram, syncLang, tg, watchSession } from './lib.js';
+import { renderContact, renderDenied, renderError, renderLogin, renderOutside, renderPassword, renderSent } from './screens.js';
+import { renderWeb } from './web.js';
 import { renderAdmin } from './admin.js';
 import { renderDashboard } from './dashboard.js';
 import { renderLeader } from './leader/app.js';
 import { startSmooth } from './smooth.js';
 
-const root = document.getElementById('root');
-startSmooth(root);
-const state = { auth: null, data: null, requestOpen: false };
+let root = null;
+const state = { auth: null, data: null, requestOpen: false, quick: null };
 let deepLink = new URLSearchParams(location.search).get('screen');   // bot buttons open ?screen=admin or =requests
 const SCREENS = {
-  login: renderLogin, contact: renderContact, sent: renderSent, denied: renderDenied,
+  login: renderLogin, password: renderPassword, contact: renderContact, sent: renderSent, denied: renderDenied, web: renderWeb,
   outside: renderOutside, error: renderError, admin: renderAdmin, dashboard: renderDashboard, leader: renderLeader,
 };
 
@@ -25,16 +25,20 @@ const nav = {
 
 async function boot() {
   applyTheme();
-  if (!tg || !tg.initData) return nav.go('outside');
+  watchSession(null);
   root.innerHTML = '<div class="boot"><span class="spinner"></span></div>';
   let r = null;
   try { r = await api(); } catch (e) { r = null; }
-  if (r && r.status === 401) return nav.go('outside');
+  // initData refused, or a plain browser where signing in from one is switched off
+  if (r && (r.status === 401 || (r.status === 404 && !inTelegram))) return nav.go('outside');
   if (!r || !r.auth) return nav.go('error', { text: errorText(r) });
-  syncLang(r.lang);
   state.auth = r.auth;
   state.requestOpen = !!r.request_open;
+  state.quick = r.quick || null;
   state.data = r.auth === 'ok' ? r : null;
+  if (r.auth === 'web_login') return nav.go('web');
+  watchSession(() => boot());
+  syncLang(r.lang);
   if (r.auth === 'login') return nav.go('login');
   if (r.auth !== 'ok') return nav.go('denied');
   const want = deepLink;
@@ -51,8 +55,14 @@ async function boot() {
   return nav.go(r.me?.role === 'leader' ? 'leader' : 'dashboard');
 }
 
-if (tg) {
-  try { tg.ready(); tg.expand(); } catch (e) { /* older clients */ }
-  try { tg.onEvent('themeChanged', applyTheme); } catch (e) { /* older clients */ }
+function start() {
+  root = document.getElementById('root');
+  startSmooth(root);
+  if (tg) {
+    try { tg.ready(); tg.expand(); } catch (e) { /* older clients */ }
+    try { tg.onEvent('themeChanged', applyTheme); } catch (e) { /* older clients */ }
+  }
+  boot();
 }
-boot();
+// index.html loads this from its head: the page itself may not be read to the end yet
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

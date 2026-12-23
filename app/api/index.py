@@ -3,12 +3,12 @@ Single Vercel Python entrypoint (api/index.py) — the new Vercel runtime looks 
 a default entrypoint name, so both endpoints live here and are dispatched by HTTP
 method and header:
   * POST  /api/index             -> Telegram webhook (the bot)
-  * POST  /api/index?action=...  -> Mini App actions: sign in, access request, admin panel
+  * POST  /api/index?action=...  -> Mini App actions: access request, sign in, admin panel
                                     (needs the X-Telegram-Init-Data header)
   * GET   /api/index             -> Mini App data JSON (needs X-Telegram-Init-Data),
                                     or a health message in a plain browser.
-  * POST  /api/index?web=start|resend|verify|logout -> signing in from a plain browser (_web.py;
-                                    own server only, WEB_LOGIN=on; needs the X-ESM-Web header)
+  * POST  /api/index?web=begin|poll|logout -> signing in from a plain browser, confirmed in the bot
+                                    (_web.py; own server only, WEB_LOGIN=on; needs the X-ESM-Web header)
   * POST  /api/index?action=..., GET /api/index with X-ESM-Web -> the same actions and data for a
                                     browser session cookie
   * GET   /api/index?cron=digest -> morning summaries (Vercel cron or the own server's timer,
@@ -17,8 +17,9 @@ method and header:
 Index figures come from the `indices` table (one row per closed day / week / month /
 quarter / year): EAI = % of non-ad posts that are economic, ESI = 100*(pos-neg)/econ.
 
-Access: only accounts an admin created (login + password, see _auth.py) can use the bot
-and the Mini App; BOT_ADMIN_ID is always the owner-admin. Roles: analyst / economist / admin.
+Access: only people an admin let in can use the bot and the Mini App, by their Telegram account:
+an approved request, a one-time invitation link (t.me/<bot>?start=inv-...) or an older login +
+password (_auth.py); BOT_ADMIN_ID is always the owner-admin. Roles: analyst / economist / admin / leader.
 Admins also manage the channel list the pipeline collects (_channels.py). The bot's words in
 three languages are in _bot.py; /setup (_botsetup.py) configures its profile and icons.
 
@@ -160,12 +161,17 @@ def who(tg_user):
 
 
 def me_json(acc):
-    out = {"login": acc["login"], "role": acc["role"], "is_admin": bool(acc.get("is_admin")),
-           "owner": bool(acc.get("owner")), "can_view": bool(acc.get("can_view")),
-           "real_role": acc.get("real_role") or acc["role"], "expires_at": acc.get("expires_at")}
-    if acc.get("owner") and WEB_LOGIN:                # whether the owner can sign in from a browser yet
-        out["web_password"] = web.owner_password_set(q)
-    return out
+    return {"login": acc["login"], "name": person(acc), "role": acc["role"], "is_admin": bool(acc.get("is_admin")),
+            "owner": bool(acc.get("owner")), "can_view": bool(acc.get("can_view")),
+            "real_role": acc.get("real_role") or acc["role"], "expires_at": acc.get("expires_at")}
+
+
+def person(acc):
+    """What an account without a password is called: its owner's name (its login is only a number).
+    None for the others, which go by their login."""
+    if acc.get("owner") or acc.get("password_hash"):
+        return None
+    return acc.get("full_name") or acc.get("tg_name") or None
 
 
 # ------------------------------------------------------------------- telegram --
@@ -246,6 +252,19 @@ def app_url(screen=""):
     """The Mini App, optionally on a screen (?screen=admin). A query parameter, not a #fragment:
     Telegram passes its launch data in the URL fragment."""
     return WEBAPP_URL.rstrip("/") + "/" + (f"?screen={screen}" if screen else "")
+
+
+INVITE, WEB = "inv-", "web-"            # what /start is given by an invitation link and by the browser's sign-in page
+_BOT_NAME = None
+
+
+def bot_link(payload):
+    """The link that opens the bot and sends it "/start <payload>" (Telegram allows 64 characters:
+    A-Z a-z 0-9 _ -). Raises TgError when Telegram does not tell the bot's name."""
+    global _BOT_NAME
+    if not _BOT_NAME:
+        _BOT_NAME = tg("getMe", timeout=10)["username"]
+    return f"https://t.me/{_BOT_NAME}?start={payload}"
 
 
 def app_kb(text, screen="", em=None, glyph="dashboard"):
@@ -647,21 +666,36 @@ def run_digest(now=None):
 OLD_ADMIN_CMDS = ("/pending", "/approve", "/setrole", "/block", "/users")
 
 
-def gate(chat_id, state, lang, em=None):
-    """Not signed in, blocked or expired: what to do next, with the button that does it."""
+def gate_message(chat_id, state, lang, em=None):
+    """(text, keyboard) for someone who is not in: ask for access, wait for the answer, come back
+    with one tap after a sign-out, or write to the administrator (blocked, expired)."""
+    if state == "login" and auth.quick_account(q, chat_id):
+        return bot.gate_text("back", lang, em), {"inline_keyboard": [[
+            bot.button(bot.tr(lang, "back_btn"), em, "login", "primary", callback_data="me:in")]]}
+    if state == "login" and auth.has_open_request(q, chat_id):
+        return bot.gate_text("wait", lang, em), None
     if not WEBAPP_URL:
-        return send(chat_id, bot.gate_text(state, lang, em) + "\n\n" + bot.tr(lang, "no_app"))
-    label, glyph = (bot.tr(lang, "login_btn"), "login") if state == "login" else (bot.tr(lang, "contact_btn"), "user")
-    return send(chat_id, bot.gate_text(state, lang, em), reply_markup=app_kb(label, em=em, glyph=glyph))
+        return bot.gate_text(state, lang, em) + "\n\n" + bot.tr(lang, "no_app"), None
+    label, glyph = (bot.tr(lang, "contact_btn"), "user") if state in ("blocked", "expired") else (bot.tr(lang, "login_btn"), "login")
+    return bot.gate_text(state, lang, em), app_kb(label, em=em, glyph=glyph)
+
+
+def gate(chat_id, state, lang, em=None):
+    text, kb = gate_message(chat_id, state, lang, em)
+    return send(chat_id, text, reply_markup=kb)
+
+
+def home_message(chat_id, acc, lang, em):
+    if acc["role"] == "leader":
+        return bot.leader_home_text(lang, digest_on(chat_id)), app_kb(bot.tr(lang, "leader_open"))
+    return bot.home_text(lang, em), main_kb(lang, em)
 
 
 def home(chat_id, state, acc, lang, em):
     if state != "ok":
         return gate(chat_id, state, lang, em)
-    if acc["role"] == "leader":
-        return send(chat_id, bot.leader_home_text(lang, digest_on(chat_id)),
-                    reply_markup=app_kb(bot.tr(lang, "leader_open")))
-    return send(chat_id, bot.home_text(lang, em), reply_markup=main_kb(lang, em))
+    text, kb = home_message(chat_id, acc, lang, em)
+    return send(chat_id, text, reply_markup=kb)
 
 
 def digest_on(tg_id):
@@ -681,47 +715,93 @@ def notify_new_request(req):
     send(int(ADMIN_ID), text, reply_markup=app_kb(bot.tr(lang, "requests_btn"), "requests", em, "user"))
 
 
-def deliver_credentials(req, account, password):
-    """Send the new login to the requester; it works only from their Telegram account."""
-    lang, em = bot.lang_of(q, {"id": req["telegram_id"]}), emoji()
-    return send(req["telegram_id"],
-                f"{bot.ic(em, 'lock')}<b>{escape(bot.tr(lang, 'creds_title'))}</b>\n"
-                f"Login: <code>{escape(account['login'])}</code>\n"
-                + bot.tr(lang, "creds_password", x=f"<code>{escape(password)}</code>") + "\n\n"
-                + escape(bot.tr(lang, "creds_note")),
-                reply_markup=app_kb(bot.tr(lang, "login_btn"), em=em, glyph="login"))
-
-
 def welcome_after_login(user):
-    """The bot confirms a successful sign-in in the Mini App and shows what comes next."""
-    state, acc = who(user)
+    """The bot tells a person that they are in (an approved request, an invitation link, a login) and
+    shows what comes next. Returns whether the message was delivered."""
+    state, acc = auth.principal(q, user["id"], ADMIN_ID, seen=False)
     if state != "ok":
-        return
+        return False
     bot.remember(q, user["id"])
     lang, em = bot.lang_of(q, user), emoji()
     if acc["role"] == "leader":
         set_chat_menu(user["id"], lang)
-        return home(user["id"], state, acc, lang, em)
-    kb = {"inline_keyboard": [[bot.button(bot.tr(lang, "today_s"), em, "esi", callback_data="nav:today")]
-                              + ([bot.button(bot.tr(lang, "app"), em, "dashboard", "primary",
-                                             web_app={"url": app_url()})] if WEBAPP_URL else [])]}
-    send(user["id"], bot.activated_text(acc, lang, em), reply_markup=kb)
+        text, kb = home_message(user["id"], acc, lang, em)
+    else:
+        text = bot.activated_text(acc, lang, em)
+        kb = {"inline_keyboard": [[bot.button(bot.tr(lang, "today_s"), em, "esi", callback_data="nav:today")]
+                                  + ([bot.button(bot.tr(lang, "app"), em, "dashboard", "primary",
+                                                 web_app={"url": app_url()})] if WEBAPP_URL else [])]}
+    if kb and not (bot.user_row(q, user["id"]) or {}).get("lang"):   # a link brought them here: no language chosen yet
+        kb["inline_keyboard"].append([bot.button(bot.tr(lang, "lang_ask"), em, "globe", callback_data="lang:ask")])
+    return send(user["id"], text, reply_markup=kb)
 
 
-def web_send_code(tg_id, code):
-    """The browser sign-in code, to the Telegram account the login is bound to."""
-    lang = bot.lang_of(q, {"id": tg_id})
-    text = escape(bot.tr(lang, "web_code", code="\0")).replace("\0", f"<code>{code}</code>")
-    return send(tg_id, f"{text}\n\n{escape(bot.tr(lang, 'web_code_note'))}")
+def come_back(user):
+    """One tap after a sign-out: the same Telegram account opens its account again."""
+    r = auth.quick_login(q, user)
+    if r["ok"]:
+        state, acc = who(user)
+        if state == "ok" and acc["role"] == "leader":
+            set_chat_menu(user["id"], bot.lang_of(q, user), extra=("me",) if acc.get("can_view") else ())
+    return r
 
 
-def web_notice(tg_id, agent):
-    """After a browser sign-in: when and from what, with a button that closes every browser session."""
-    lang = bot.lang_of(q, {"id": tg_id})
+def open_invite(chat_id, user, token, em):
+    """/start inv-<token>: the first person to open an invitation link is let in; the admin who made
+    it learns who that was. Somebody who is in already does not use it up."""
+    lang = bot.lang_of(q, user)
+    state, _ = who(user)
+    if state == "ok":
+        return send(chat_id, escape(bot.tr(lang, "invite_have")))
+    if state == "blocked":
+        return gate(chat_id, state, lang, em)
+    r = auth.accept_invite(q, user, token)
+    if not r["ok"]:
+        return gate(chat_id, "invite_bad", lang, em)
+    welcome_after_login(user)
+    acc, admin = r["account"], r["account"]["created_by"]
+    if not ((auth.principal(q, admin, ADMIN_ID, seen=False)[1] if admin else None) or {}).get("can_view"):
+        admin = ADMIN_ID                                 # made by somebody who is no longer an admin: the owner is told
+    if admin:
+        to = bot.lang_of(q, {"id": int(admin)})
+        name = " ".join(filter(None, [user.get("first_name"), user.get("last_name")]))
+        facts = [(bot.tr(to, "f_name"), acc["full_name"] or name or "—"),
+                 (bot.tr(to, "f_tg"), f"@{user['username']}" if user.get("username") else name or "—"),
+                 (bot.tr(to, "f_role"), bot.tr(to, "roles")[acc["role"]])]
+        send(int(admin), bot.facts_text(bot.tr(to, "invite_used"), facts, em, "user"),
+             reply_markup=app_kb(bot.tr(to, "admin_btn"), "admin", em, "user"))
+
+
+def web_facts(agent, lang):
     when = (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%d.%m.%Y %H:%M")
-    kb = {"inline_keyboard": [[bot.button(bot.tr(lang, "web_not_me"), style="danger", callback_data="web:off")]]}
-    title, facts = bot.tr(lang, "web_signed_in"), [(bot.tr(lang, "f_time"), when), (bot.tr(lang, "f_device"), web.device(agent))]
-    send(tg_id, bot.facts_text(title, facts), reply_markup=kb)
+    return [(bot.tr(lang, "f_device"), web.device(agent)), (bot.tr(lang, "f_time"), when)]
+
+
+def web_ask(chat_id, user, token, lang, em):
+    """/start web-<token>: the browser's sign-in page was opened in Telegram. Which of three numbers
+    does it show? Only the person looking at the page knows."""
+    r = web.open_link(q, token, user["id"]) if WEB_LOGIN else None
+    if not r:
+        return send(chat_id, escape(bot.tr(lang, "web_gone")))
+    kb = [[bot.button(str(n), callback_data=f"web:n:{r['no']}:{n}") for n in r["choices"]],
+          [bot.button(bot.tr(lang, "web_not_me"), style="danger", callback_data=f"web:n:{r['no']}:0")]]
+    text = bot.facts_text(bot.tr(lang, "web_title"), web_facts(r["agent"], lang), em, "lock")
+    send(chat_id, f"{text}\n\n<b>{escape(bot.tr(lang, 'web_pick'))}</b>\n{escape(bot.tr(lang, 'web_pick_note'))}",
+         reply_markup={"inline_keyboard": kb})
+
+
+def web_answer(chat_id, mid, user, acc, parts, lang, em):
+    """Their pick (web:n:<request>:<number>, 0 = "Bu men emasman"). The question turns into the answer; after a
+    sign-in it keeps a button that closes the browser again."""
+    no, number = (_int(x) for x in (parts + ["", ""])[2:4])
+    r = None if not WEB_LOGIN or no is None or number is None else web.answer(q, no, user["id"], number, acc["id"])
+    if not r:
+        return edit(chat_id, mid, escape(bot.tr(lang, "web_gone")))
+    if not r["ok"]:
+        return edit(chat_id, mid, escape(bot.tr(lang, "web_wrong" if number else "web_refused")))
+    edit(chat_id, mid, bot.facts_text(bot.tr(lang, "web_signed_in"), web_facts(r["agent"], lang), em, "check",
+                                      bot.tr(lang, "web_back")),
+         {"inline_keyboard": [[bot.button(bot.tr(lang, "web_off_btn"), callback_data="web:off")]]})
 
 
 def handle_callback(cq):
@@ -736,6 +816,8 @@ def handle_callback(cq):
     if parts[0] == "lang":                               # anyone, signed in or not
         answer_cb(cq["id"])
         code, src = (parts + ["", ""])[1:3]
+        if code == "ask":
+            return send(chat_id, escape(bot.tr(bot.lang_of(q, frm), "pick")), reply_markup=lang_kb("p"))
         if not bot.set_lang(q, frm["id"], code):
             return
         state, acc = who(frm)
@@ -748,13 +830,20 @@ def handle_callback(cq):
             on = digest_on(frm["id"])
             return edit(chat_id, mid, bot.me_text(acc, on, code, em), me_kb(code, em, on, acc))
         return edit(chat_id, mid, f"{escape(bot.tr(code, 'lang_title'))}: {bot.LANG_NAMES[code]}")
-    if data == "web:off":                                # "Bu men emasman": one's own browser sessions
+    if data == "me:in":                                  # back after a sign-out
+        answer_cb(cq["id"])
+        come_back(frm)
+        state, acc = who(frm)
+        lang = bot.lang_of(q, frm)
+        return edit(chat_id, mid, *(home_message(chat_id, acc, lang, em) if state == "ok"
+                                    else gate_message(chat_id, state, lang, em)))
+    if data == "web:off":                                # the button after a browser sign-in: close them all
         answer_cb(cq["id"])
         web.end_all(q, frm["id"])
         lang = bot.lang_of(q, frm)
         try:                                             # the notice stays; its button turns off (Bot API 10.3)
             tg("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": mid, "reply_markup": {"inline_keyboard": [[
-                {"text": bot.tr(lang, "web_not_me"), "disabled": {}}]]}}, timeout=10)
+                {"text": bot.tr(lang, "web_off_btn"), "disabled": {}}]]}}, timeout=10)
         except botsetup.TgError:
             return edit(chat_id, mid, escape(bot.tr(lang, "web_ended")))
         return send(chat_id, escape(bot.tr(lang, "web_ended")))
@@ -768,6 +857,9 @@ def handle_callback(cq):
         if data == "me:view":
             return edit(chat_id, mid, view_text(lang), view_kb(lang, acc["role"]))
         return switch_view(chat_id, frm, acc, parts[1] if len(parts) > 1 else "", lang, em, mid)
+    if parts[:2] == ["web", "n"]:
+        answer_cb(cq["id"])
+        return web_answer(chat_id, mid, frm, acc, parts, lang, em)
     if acc["role"] == "leader":
         answer_cb(cq["id"])
         return home(chat_id, state, acc, lang, em)
@@ -789,8 +881,7 @@ def handle_callback(cq):
         return edit(chat_id, mid, escape(bot.tr(lang, "logout_ask")), kb)
     if data == "me:out" and not acc.get("owner"):
         auth.logout(q, frm["id"])
-        return edit(chat_id, mid, bot.gate_text("login", lang, em),
-                    app_kb(bot.tr(lang, "login_btn"), em=em, glyph="login"))
+        return edit(chat_id, mid, *gate_message(chat_id, "login", lang, em))
     if data == "me:back":
         on = digest_on(frm["id"])
         return edit(chat_id, mid, bot.me_text(acc, on, lang, em), me_kb(lang, em, on, acc))
@@ -821,8 +912,13 @@ def handle_update(update):
     ensure_schema()
     em = emoji()
     if cmd == "/start":
+        payload = (text.split() + [""])[1]
+        if payload.startswith(INVITE):
+            return open_invite(chat_id, user, payload[len(INVITE):], em)
         row = bot.user_row(q, user["id"])
         state, acc = who(user)
+        if payload.startswith(WEB) and state == "ok":
+            return web_ask(chat_id, user, payload[len(WEB):], bot.lang_of(q, user), em)
         if not row or not row["lang"]:                   # first visit: introduce the bot, ask the language
             bot.remember(q, user["id"])
             send(chat_id, bot.welcome_text(bot.detect(user), em), reply_markup=lang_kb("w"))
@@ -1119,11 +1215,11 @@ def _password(body):
 
 ERROR_CODES = {"invalid": 401, "locked": 429, "too_many": 429, "blocked": 403, "expired": 403,
                "other_account": 403, "forbidden": 403, "not_found": 404, "no_request": 404,
-               "no_account": 404, "exists": 409, "last_channel": 409, "not_channel": 404,
-               "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409,
-               "not_bound": 409, "no_challenge": 404, "code_expired": 410, "bad_code": 401, "wait": 429,
+               "exists": 409, "last_channel": 409, "not_channel": 404,
+               "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409, "self_link": 409,
+               "no_access": 403, "web_busy": 429, "web_expired": 410, "web_denied": 403,
                "web_off": 404, "unauthorized": 401}
-WEB_ONLY_TELEGRAM = ("login", "logout", "request")    # binding a login needs Telegram itself
+WEB_ONLY_TELEGRAM = ("login", "quick", "logout", "request")    # these change whose Telegram account it is
 
 
 def channel_info(handle):
@@ -1149,6 +1245,8 @@ def app_action(user, action, body):
         r = auth.login(q, user, body.get("login"), body.get("password"))
         if r["ok"]:
             welcome_after_login(user)
+    elif action == "quick":                           # back after a sign-out, nothing to type
+        r = come_back(user)
     elif action == "lang":                            # the Mini App's language is the bot's too
         r = {"ok": bot.set_lang(q, user["id"], body.get("lang"))}
     elif action == "logout":
@@ -1161,9 +1259,6 @@ def app_action(user, action, body):
         state, acc = who(user)
         if state != "ok":
             r = {"ok": False, "error": "forbidden"}
-        elif action == "web_password":                # the owner's browser password (they have no account)
-            r = (web.set_owner_password(q, body.get("password"), ADMIN_ID) if acc.get("owner")
-                 else {"ok": False, "error": "forbidden"})
         elif action == "view":                        # the owner's or an admin's view, from any view
             r = auth.set_view(q, acc, str(body.get("role") or ""))
             if r["ok"]:
@@ -1193,20 +1288,28 @@ def app_action(user, action, body):
             r = channels.remove(q, str(body.get("handle") or ""))
         elif action in ("channel_pause", "channel_resume"):
             r = channels.set_active(q, str(body.get("handle") or ""), action == "channel_resume")
+        elif action == "grant":                       # the person who asked is in at once
+            r = auth.grant(q, user["id"], _int(body.get("request_id")), body.get("role"), str(body.get("term")))
+            req = r.pop("request", None)
+            if r["ok"]:
+                r["delivered"] = bool(welcome_after_login({"id": req["telegram_id"]}))
+        elif action in ("invite", "relink"):          # a one-time link: a new account, or a new link to one
+            try:
+                link = bot_link(INVITE)                # first of all: without it nothing is made
+            except botsetup.TgError:
+                r = {"ok": False, "error": "tg_unavailable"}
+            else:
+                r = (auth.create_invite(q, user["id"], body.get("role"), str(body.get("term")), body.get("name"))
+                     if action == "invite" else auth.renew_invite(q, _int(body.get("id")), user["id"]))
+                if r["ok"]:
+                    r["link"] = link + r.pop("token")
         elif action == "check_login":
             r = {"ok": True, "state": auth.login_status(q, auth.normalize_login(body.get("login")))}
         elif action == "create":
-            r = auth.create_account(q, user["id"], body.get("role"), str(body.get("term")),
-                                    _int(body.get("request_id")), body.get("login") or None, _password(body))
-            req = r.pop("request", None)
-            if r["ok"] and req:
-                r["delivered"] = deliver_credentials(req, r["account"], r["password"])
-        elif action == "reset":                      # an account, or the requester's own login
-            r = auth.reset_password(q, _int(body.get("id")), user["id"], _int(body.get("request_id")),
+            r = auth.create_account(q, user["id"], body.get("role"), str(body.get("term")), body.get("login") or None,
                                     _password(body))
-            req = r.pop("request", None)
-            if r["ok"] and req:
-                r["delivered"] = deliver_credentials(req, r["account"], r["password"])
+        elif action == "reset":
+            r = auth.reset_password(q, _int(body.get("id")), _password(body))
         elif action in ("block", "unblock"):
             r = auth.set_status(q, _int(body.get("id")), "blocked" if action == "block" else "active")
         elif action == "delete":
@@ -1284,25 +1387,20 @@ class handler(BaseHTTPRequestHandler):
 
     def _web_step(self, step, body):
         ip, agent = self._ip(), self.headers.get("User-Agent", "")
-        if step == "start":
-            r = web.start(q, body.get("login"), body.get("password"), ip, ADMIN_ID)
-            if r["ok"]:
-                if not web_send_code(r["telegram_id"], r["code"]):
-                    web.cancel(q, r["token"])
-                    r = {"ok": False, "error": "tg_unavailable"}
-                else:
-                    r = {"ok": True, "challenge": r["token"], "ttl": web.CODE_TTL_S,
-                         "resend_after": web.RESEND_AFTER_S}
-        elif step == "resend":
-            r = web.resend(q, body.get("challenge"))
-            if r["ok"]:
-                r = ({"ok": True, "ttl": web.CODE_TTL_S, "resend_after": web.RESEND_AFTER_S}
-                     if web_send_code(r["telegram_id"], r["code"]) else {"ok": False, "error": "tg_unavailable"})
-        elif step == "verify":
-            r = web.verify(q, body.get("challenge"), body.get("code"), ip, agent, ADMIN_ID)
-            if r["ok"]:
-                web_notice(r["telegram_id"], agent)
-                return self._json(200, {"ok": True}, cookie=r["session"])
+        if step == "begin":
+            try:
+                link = bot_link(WEB)
+            except botsetup.TgError:
+                r = {"ok": False, "error": "tg_unavailable"}
+            else:
+                r = web.begin(q, ip, agent)
+                if r["ok"]:
+                    link += r["link"]
+                    r = {"ok": True, "request": r["token"], "number": r["number"], "link": link, "qr": web.qr(link)}
+        elif step == "poll":
+            r = web.poll(q, body.get("request"), ip, agent, ADMIN_ID)
+            if r.get("session"):
+                return self._json(200, {"ok": True, "state": "in"}, cookie=r["session"])
         elif step == "logout":
             web.end(q, self._cookie())
             return self._json(200, {"ok": True}, cookie="")
@@ -1398,15 +1496,18 @@ class handler(BaseHTTPRequestHandler):
             print("SESSION ERROR:", repr(e))
             return self._json(500, {"error": "server"})
         if not user:
-            if browser:                              # no session: the sign-in form
+            if browser:                              # no session: the sign-in page
                 return self._json(200, {"auth": "web_login"})
             return self._json(401, {"error": "unauthorized"})
         try:
             state, acc = who(user)
             lang = (bot.user_row(q, user["id"]) or {}).get("lang")
             if state != "ok":
-                return self._json(200, {"auth": state, "lang": lang,
-                                        "request_open": auth.has_open_request(q, user["id"])})
+                out = {"auth": state, "lang": lang, "request_open": auth.has_open_request(q, user["id"])}
+                back = auth.quick_account(q, user["id"]) if state == "login" and not browser else None
+                if back:                             # signed out here: the way back is one tap
+                    out["quick"] = {"name": person(back) or back["login"], "role": back["role"]}
+                return self._json(200, out)
             if acc.get("role") == "leader":
                 prefs = leader.prefs(q, acc["id"], user["id"])
                 return self._json(200, {"auth": "ok", "lang": lang, "me": me_json(acc), "prefs": prefs,
