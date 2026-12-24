@@ -6,7 +6,8 @@
   --btn: #2449C2;
   --pos: #0E7490; --posSoft: #E2F2F5; --neg: #C2410C; --negFill: #EA580C; --negSoft: #FCEDE4; --neu: #A3ADBA;
   --mark: #0F1B2D; --markDot: #6F97FF; --chip: #0F1B2D; --chipInk: #FFFFFF; --gap: #EEF2F7;
-  --backdrop: rgba(15, 27, 45, .45); --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  --backdrop: rgba(15, 27, 45, .45); --bgDim: #8D939D;   /* the page under the backdrop */
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05);
   --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   color-scheme: light;
@@ -18,7 +19,7 @@
   --btn: #3B66E0;
   --pos: #3CC4D1; --posSoft: rgba(60, 196, 209, .15); --neg: #FF9A62; --negFill: #FF8A4C; --negSoft: rgba(255, 138, 76, .15); --neu: #5E6B7B;
   --mark: #22324A; --markDot: #7AA2FF; --chip: #E9EEF4; --chipInk: #0F1B2D; --gap: #1B2632;
-  --backdrop: rgba(0, 0, 0, .55); --shadow: none;
+  --backdrop: rgba(0, 0, 0, .55); --bgDim: #070A0E; --shadow: none;
   color-scheme: dark;
 }
 
@@ -242,9 +243,9 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 }
 
 /* --------------------------------------------------------- sheet + toast -- */
-.sheet-wrap { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; }
-.sheet-wrap .backdrop { flex: 1; border: 0; background: var(--backdrop); }
-.sheet { background: var(--surface); border-radius: 20px 20px 0 0; padding: 8px 16px calc(22px + env(safe-area-inset-bottom));
+.sheet-wrap { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-wrap > .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--backdrop); }
+.sheet { position: relative; background: var(--surface); border-radius: 20px 20px 0 0; padding: 8px 16px calc(22px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 12px; animation: up .22s ease-out both; max-height: 86vh; overflow-y: auto; }
 @keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .sheet .grip { align-self: center; width: 36px; height: 4px; border-radius: 999px; background: var(--field); }
@@ -552,8 +553,9 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .pfoot { flex-wrap: wrap; gap: 8px; }
   .pfoot b { overflow-wrap: anywhere; }
   .sheet-wrap { justify-content: center; align-items: center; padding: 24px; }
-  .sheet-wrap > .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .sheet { position: relative; width: 100%; max-width: 480px; max-height: calc(100dvh - 48px);
+  /* the scrollbar's own strip is dimmed with the rest of the page */
+  html:has(.sheet-wrap, .leader-overlay) { background: var(--bgDim); }
+  .sheet { width: 100%; max-width: 480px; max-height: calc(100dvh - 48px);
     border-radius: 20px; padding: 20px; }
   .sheet > .grip { display: none; }
   #root > .screen { max-width: 420px; margin-inline: auto; }
