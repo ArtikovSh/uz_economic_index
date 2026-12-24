@@ -113,7 +113,9 @@ def test_sign_in_with_the_number_then_the_same_data(server, sent, web_on):
 
     keys = scan(210, r["link"])
     chat, text, kw = sent[-1]
-    assert "Brauzerdan kirish" in text and "Qurilma: Chrome / Windows" in text and str(r["number"]) not in text
+    assert "Brauzerdan kirish" in text and "Qurilma: Chrome / Windows" in text
+    said = [line for line in text.split("\n") if not line.startswith("Vaqt: ")]   # the clock may show the same digits
+    assert len(said) == len(text.split("\n")) - 1 and str(r["number"]) not in "\n".join(said)
     assert len(keys) == 4 and str(r["number"]) in keys and "Bu men emasman" in keys
     assert poll(server, r)[1] == {"ok": True, "state": "opened"}
 
