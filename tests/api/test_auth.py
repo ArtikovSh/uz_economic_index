@@ -302,6 +302,21 @@ def test_dashboard_stats_and_posts(server):
             c.execute(DATA_TABLES)
 
 
+def test_the_health_check_updates_the_tables(server, monkeypatch):
+    """A deploy checks it first, so a release that cannot update the database fails there, not with people."""
+    assert index.q("select to_regclass('accounts') t", one=True)["t"] is None
+    with urllib.request.urlopen(server + "?health=1", timeout=20) as r:
+        assert r.status == 200
+    assert index.q("select count(*) n from accounts", one=True)["n"] == 0
+
+    def broken():
+        raise psycopg.ProgrammingError("must be owner of table accounts")
+    monkeypatch.setattr(index, "ensure_schema", broken)
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(server + "?health=1", timeout=20)
+    assert e.value.code == 503
+
+
 # -------------------------------------------------------------- the bot --
 def upd(uid, text, lang="uz"):
     return {"message": {"chat": {"id": uid, "type": "private"}, "from": {**U(uid), "language_code": lang},

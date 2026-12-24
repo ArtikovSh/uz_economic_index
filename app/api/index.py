@@ -1437,8 +1437,9 @@ class handler(BaseHTTPRequestHandler):
         query = parse_qs(urlparse(self.path).query)
         if query.get("cron") == ["digest"]:
             return self._cron()
-        if "health" in query:                     # .github/workflows/health.yml: is the database reachable?
-            try:
+        if "health" in query:                     # deploy/setup.sh, health.yml: the database answers and its
+            try:                                  # tables are up to date (a new release updates them right here)
+                ensure_schema()
                 q("select 1")
                 return self._json(200, {"ok": True})
             except Exception as e:
