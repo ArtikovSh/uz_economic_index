@@ -176,9 +176,12 @@ chiqish* hammasini birdan yopadi. Bloklash, muddat va rol Mini App'dagidek har s
 
 | Rol | Imkoniyat |
 |-----|-----------|
-| `analyst` (Analitik) | to'liq dashboard va bot |
 | `economist` (Iqtisodchi) | to'liq dashboard va bot |
-| `admin` (Admin) | yuqoridagilar + foydalanuvchilarni boshqarish |
+| `admin` (Admin) | yuqoridagilar + foydalanuvchilar va kanallarni boshqarish |
+| `leader` (Rahbariyat) | alohida, soddaroq ilova va bot: spidometr, o'zi tanlagan mavzu va kanallar |
+
+Avvalgi `analyst` (Analitik) roli olib tashlangan: imkoniyati `economist` bilan bir xil edi. Unda
+bo'lganlar yangi versiya ishga tushganda o'zi `economist` bo'ladi, loginlari o'zgarmaydi.
 
 Muddat: 30 kun, 90 kun yoki muddatsiz; muddati tugagan yoki bloklangan odam kira olmaydi.
 Jadvallar (`accounts`, `access_requests`, `auth_failures`) birinchi so'rovda avtomatik

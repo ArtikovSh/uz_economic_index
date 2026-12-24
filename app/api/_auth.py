@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
-ROLES = ("analyst", "economist", "admin", "leader")
+ROLES = ("economist", "admin", "leader")
 TERMS = {"30": 30, "90": 90, "0": None}           # days; "0" = no expiry
 LOGIN_RE = re.compile(r"[a-z][a-z0-9._-]{2,31}")  # the Mini App checks the same rules as you type
 RESERVED_LOGINS = ("admin",)                       # the owner's display name
@@ -45,7 +45,7 @@ create table if not exists accounts (
     id             bigserial primary key,
     login          text        not null unique,
     password_hash  text        not null,
-    role           text        not null check (role in ('analyst','economist','admin','leader')),
+    role           text        not null check (role in ('economist','admin','leader')),
     status         text        not null default 'active' check (status in ('active','blocked')),
     expires_at     timestamptz,
     telegram_id    bigint      unique,
@@ -91,6 +91,8 @@ alter table accounts add column if not exists quick_tg bigint;
 -- (whoever was in, or was approved but had not signed in yet, before that column existed)
 update accounts set quick_tg = coalesce(telegram_id, reserved_tg)
  where quick_tg is null and (telegram_id is not null or (reserved_tg is not null and bound_at is null));
+-- the analyst role is gone: it saw and could do the same as the economist (their logins stay as they are)
+update accounts set role = 'economist' where role = 'analyst';
 alter table accounts        enable row level security;
 alter table access_requests enable row level security;
 alter table auth_failures   enable row level security;

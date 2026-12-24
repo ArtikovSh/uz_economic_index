@@ -118,7 +118,7 @@ def test_digest_insert_update_and_validation(server, account):
 def test_role_permissions(server, account):
     for action in ("admin", "create", "role", "delete", "channel_add", "channel_pause"):
         assert call(server, U(701), action)[0] == 403
-    for role, uid in (("analyst", 702), ("economist", 703), ("admin", 704)):
+    for role, uid in (("economist", 703), ("admin", 704)):
         acc = admin_create(server, role=role)
         assert call(server, U(uid), "login", {"login": acc["account"]["login"], "password": acc["password"]})[0] == 200
         for action in ("prefs_set", "leader_stats", "digest"):
@@ -129,7 +129,7 @@ def test_role_permissions(server, account):
 
 
 def test_posts_allow_fifty_leader_channels(server, news, account):
-    # The matching channel is number 50, beyond the analyst limit.
+    # The matching channel is number 50, beyond everybody else's limit.
     selected = [f"@unused{i}" for i in range(49)] + ["@kunuzofficial"]
     body = {"from": "2026-05-02", "to": "2026-05-03", "channels": selected}
     assert call(server, U(701), "posts", body)[1]["total"] == 1

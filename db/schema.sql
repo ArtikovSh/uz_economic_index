@@ -6,7 +6,7 @@
 -- Supabase SERVICE ROLE key and enforces per-user roles in code. RLS is enabled
 -- with NO public policies, so the anon/public key cannot read anything — data is
 -- reachable only through the backend. An admin lets a person's Telegram account in (an
--- approved request or a one-time link; accounts table); roles analyst / economist / admin / leader.
+-- approved request; accounts table); roles economist / admin / leader.
 -- =====================================================================
 
 -- ---------- raw scraped messages -------------------------------------
@@ -72,7 +72,7 @@ create table if not exists accounts (
     id             bigserial primary key,
     login          text        not null unique,
     password_hash  text        not null,       -- '' = no password: only their Telegram account opens it
-    role           text        not null check (role in ('analyst','economist','admin','leader')),
+    role           text        not null check (role in ('economist','admin','leader')),
     status         text        not null default 'active' check (status in ('active','blocked')),
     expires_at     timestamptz,
     telegram_id    bigint      unique,

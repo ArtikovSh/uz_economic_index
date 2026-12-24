@@ -24,10 +24,10 @@ def test_admin_views_another_role_and_comes_back(server):
     me = call(server, U(160))[1]["me"]
     assert (me["role"], me["real_role"], me["can_view"], me["owner"]) == ("admin", "admin", True, False)
     assert call(server, U(160), "view", {"role": "boss"})[0] == 400
-    assert call(server, U(160), "view", {"role": "analyst"})[1] == {"ok": True, "role": "analyst"}
+    assert call(server, U(160), "view", {"role": "economist"})[1] == {"ok": True, "role": "economist"}
     me = call(server, U(160))[1]["me"]
-    assert (me["role"], me["is_admin"], me["real_role"], me["can_view"]) == ("analyst", False, "admin", True)
-    assert call(server, U(160), "admin")[0] == 403                # as an analyst sees it
+    assert (me["role"], me["is_admin"], me["real_role"], me["can_view"]) == ("economist", False, "admin", True)
+    assert call(server, U(160), "admin")[0] == 403                # as an economist sees it
     assert call(server, U(160), "view", {"role": "admin"})[0] == 200   # the way back
     assert call(server, U(160), "admin")[0] == 200
     row = index.q("select role, view_role from accounts where id=%s", (acc["id"],), one=True)
@@ -41,9 +41,9 @@ def test_views_are_per_admin_and_reset_on_a_new_role(server):
     call(server, U(160), "view", {"role": "economist"})
     assert call(server, U(161))[1]["me"]["role"] == "admin"       # another admin keeps their own view
     assert call(server, U(OWNER))[1]["me"]["role"] == "admin"
-    assert call(server, U(OWNER), "role", {"id": acc["id"], "role": "analyst"})[1]["ok"]
+    assert call(server, U(OWNER), "role", {"id": acc["id"], "role": "economist"})[1]["ok"]
     me = call(server, U(160))[1]["me"]
-    assert (me["role"], me["can_view"]) == ("analyst", False)      # no longer an admin: own eyes, no picker
+    assert (me["role"], me["can_view"]) == ("economist", False)    # no longer an admin: own eyes, no picker
     assert call(server, U(160), "view", {"role": "admin"})[0] == 403
 
 

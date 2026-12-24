@@ -70,7 +70,7 @@ def test_summaries_do_not_glue_fields_with_dots(lang):
            "d_eai": 6.7, "d_esi": 41.8, "nonad": 488, "econ": 127, "channels": 18, "channels_total": 20,
            "days": 1, "days_expected": 1, "series": [],
            "topics": [{"t": "business", "n": 38, "p": 25, "g": 6, "wp": 20.0, "wg": 4.0}]}
-    acc = {"login": "a.karimov", "role": "analyst", "expires_at": datetime(2026, 12, 31)}
+    acc = {"login": "a.karimov", "role": "economist", "expires_at": datetime(2026, 12, 31)}
     texts = [bot.caption(day, lang), bot.caption({**day, "kind": "hafta", "end": "2026-12-07"}, lang),
              bot.facts_text("x", bot.request_facts(REQ, lang)), bot.activated_text(acc, lang), bot.tr(lang, "pick")]
     for t in texts:
@@ -80,7 +80,7 @@ def test_summaries_do_not_glue_fields_with_dots(lang):
 
 @pytest.mark.parametrize("lang", ["uz", "ru", "en"])
 def test_my_account_one_fact_a_line(lang):
-    acc = {"login": "a.karimov", "role": "analyst", "password_hash": "x", "expires_at": datetime(2026, 12, 31)}
+    acc = {"login": "a.karimov", "role": "economist", "password_hash": "x", "expires_at": datetime(2026, 12, 31)}
     title_language_and_summary = 3
     for account, own in ((acc, 3), ({**acc, "password_hash": ""}, 2), ({"owner": True}, 1)):    # login, role, term; no login; the owner
         lines = index.bot.me_text(account, True, lang).split("\n")

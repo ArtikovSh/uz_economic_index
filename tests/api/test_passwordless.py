@@ -27,7 +27,7 @@ def ask(server, uid, reason="access", name="Ali Valiyev"):
     return call(server, U(OWNER), "admin")[1]["requests"][0]
 
 
-def grant(server, rq, role="analyst", term="30", admin=OWNER):
+def grant(server, rq, role="economist", term="30", admin=OWNER):
     return call(server, U(admin), "grant", {"request_id": rq["id"], "role": role, "term": term})
 
 
@@ -71,7 +71,7 @@ def test_a_grant_opens_the_account_the_person_already_had(server):
     call(server, U(OWNER), "block", {"id": acc["account"]["id"]})
     assert call(server, U(45))[1]["auth"] == "blocked"
     assert grant(server, ask(server, 45))[0] == 200                 # the admin sees "blocked" on the request
-    assert call(server, U(45))[1]["me"]["role"] == "analyst"
+    assert call(server, U(45))[1]["me"]["role"] == "economist"
 
 
 def test_a_grant_never_takes_an_account_somebody_else_uses(server):
@@ -117,7 +117,7 @@ def test_who_may_grant(server):
     assert grant(server, rq, role="admin")[0] == 200
     call(server, U(51), "request", {"full_name": "O‘zim"})
     own = call(server, U(51), "admin")[1]["requests"][0]
-    assert grant(server, own, role="analyst", admin=51) == (409, {"ok": False, "error": "self_role"})
+    assert grant(server, own, role="economist", admin=51) == (409, {"ok": False, "error": "self_role"})
     assert call(server, U(51))[1]["me"]["is_admin"] is True
 
 
@@ -140,9 +140,31 @@ def test_people_the_older_version_approved_need_no_password_either(server, fresh
     acc = admin_create(server)["account"]
     index.q("update accounts set reserved_tg=94, quick_tg=null")
     index._SCHEMA_READY = False                                     # the new version starts
-    assert call(server, U(94))[1]["quick"] == {"name": acc["login"], "role": "analyst"}
+    assert call(server, U(94))[1]["quick"] == {"name": acc["login"], "role": "economist"}
     assert "quick" not in call(server, U(95))[1]                    # and nobody else's
     assert call(server, U(94), "quick")[0] == 200 and call(server, U(94))[1]["auth"] == "ok"
+
+
+def test_analysts_of_the_older_version_are_economists_now(server, fresh_db):
+    """The analyst role is gone (it saw the same): nobody has to do anything, and old logins still work."""
+    acc = admin_create(server)
+    index.q("alter table accounts drop constraint accounts_role_check")      # as the table was before
+    index.q("update accounts set role='analyst', login='analyst.07'")
+    admin = admin_create(server, role="admin")["account"]
+    index.auth._bind(index.q, admin["id"], U(97))
+    index.q("update accounts set view_role='analyst' where id=%s", (admin["id"],))
+    index.auth.set_owner_view(index.q, "economist")
+    index.q("""update bot_settings set value='{"role": "analyst"}' where key='owner_view'""")
+    index._SCHEMA_READY = False                                     # the new version starts
+    assert call(server, U(96), "login", {"login": "analyst.07", "password": acc["password"]})[0] == 200
+    assert call(server, U(96))[1]["me"]["role"] == "economist" and "Iqtisodchi" in fresh_db[-1][1]
+    for uid in (97, OWNER):                                         # a view that is gone: their own eyes again
+        assert call(server, U(uid))[1]["me"]["role"] == "admin"
+    rq = ask(server, 98)
+    assert [r["role"] for r in accounts(server)] == ["admin", "economist"]
+    assert grant(server, rq, role="analyst")[0] == 400              # and nobody gets it any more
+    for action, body in (("create", {"term": "30"}), ("role", {"id": acc["account"]["id"]}), ("view", {})):
+        assert call(server, U(OWNER), action, {**body, "role": "analyst"}) == (400, {"ok": False, "error": "bad_input"})
 
 
 def test_a_new_telegram_account_asks_again(server):
@@ -160,7 +182,7 @@ def test_one_tap_back_after_signing_out(server):
     assert grant(server, ask(server, 95, name="Olim Karimov"))[0] == 200
     assert call(server, U(95), "logout")[0] == 200
     r = call(server, U(95))[1]
-    assert r["auth"] == "login" and r["quick"] == {"name": "Olim Karimov", "role": "analyst"}
+    assert r["auth"] == "login" and r["quick"] == {"name": "Olim Karimov", "role": "economist"}
     assert call(server, U(96), "quick") == (403, {"ok": False, "error": "no_access"})     # only for that Telegram account
     assert call(server, U(95), "quick") == (200, {"ok": True})
     assert call(server, U(95))[1]["auth"] == "ok"
@@ -168,7 +190,7 @@ def test_one_tap_back_after_signing_out(server):
     acc = admin_create(server)                                      # the same for an account with a password
     call(server, U(97), "login", {"login": acc["account"]["login"], "password": acc["password"]})
     call(server, U(97), "logout")
-    assert call(server, U(97))[1]["quick"] == {"name": "analyst.02", "role": "analyst"}
+    assert call(server, U(97))[1]["quick"] == {"name": "economist.02", "role": "economist"}
     assert call(server, U(97), "quick")[0] == 200
 
 
@@ -196,7 +218,7 @@ def test_accounts_signed_in_before_this_existed_get_the_way_back_too(server):
     index._SCHEMA_READY = False
     assert call(server, U(100))[1]["auth"] == "ok"
     call(server, U(100), "logout")
-    assert call(server, U(100))[1]["quick"]["role"] == "analyst"
+    assert call(server, U(100))[1]["quick"]["role"] == "economist"
 
 
 def test_the_chat_says_what_to_do_next(server, fresh_db):
@@ -211,7 +233,7 @@ def test_the_chat_says_what_to_do_next(server, fresh_db):
     assert "ko‘rib chiqilmoqda" in fresh_db[-1][1] and fresh_db[-1][2]["reply_markup"] is None
     grant(server, rq)
     index.handle_update(upd(101, "/me"))
-    assert "Analitik" in fresh_db[-1][1] and "ogin" not in fresh_db[-1][1]     # no login to remember
+    assert "Iqtisodchi" in fresh_db[-1][1] and "ogin" not in fresh_db[-1][1]     # no login to remember
     index.handle_update(upd(101, "/logout"))
     assert fresh_db[-1][1] == "<b>Hisobdan chiqqansiz</b>"              # the button says the rest
     assert fresh_db[-1][2]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "me:in"

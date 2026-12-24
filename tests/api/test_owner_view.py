@@ -17,21 +17,21 @@ def test_mini_app_view_keeps_the_owner_and_their_rights(server):
     me = call(server, U(OWNER))[1]["me"]
     assert (me["role"], me["is_admin"], me["owner"]) == ("admin", True, True)
     assert call(server, U(OWNER), "view", {"role": "boss"})[0] == 400
-    assert call(server, U(OWNER), "view", {"role": "analyst"})[1] == {"ok": True, "role": "analyst"}
+    assert call(server, U(OWNER), "view", {"role": "economist"})[1] == {"ok": True, "role": "economist"}
     r = call(server, U(OWNER))[1]
-    assert (r["me"]["role"], r["me"]["is_admin"], r["me"]["owner"]) == ("analyst", False, True)
+    assert (r["me"]["role"], r["me"]["is_admin"], r["me"]["owner"]) == ("economist", False, True)
     assert "stats" in r
-    assert call(server, U(OWNER), "admin")[0] == 403              # as an analyst sees it: no admin panel
+    assert call(server, U(OWNER), "admin")[0] == 403              # as an economist sees it: no admin panel
     assert call(server, U(OWNER), "view", {"role": "admin"})[0] == 200   # the way back is always open
     assert call(server, U(OWNER), "admin")[0] == 200
     assert index.q("select count(*) n from accounts", one=True)["n"] == 0  # no account was made or changed
 
 
-def test_an_analyst_cannot_switch_views(server):
+def test_an_economist_cannot_switch_views(server):
     acc = admin_create(server)
     call(server, U(150), "login", {"login": acc["account"]["login"], "password": acc["password"]})
     assert call(server, U(150), "view", {"role": "admin"})[0] == 403
-    assert call(server, U(150))[1]["me"]["role"] == "analyst"
+    assert call(server, U(150))[1]["me"]["role"] == "economist"
 
 
 def test_leaders_view_has_its_own_choices(server):
@@ -62,8 +62,10 @@ def test_bot_view_switch_and_way_back(fresh_db, monkeypatch):
     assert rows[-1][0]["callback_data"] == "me:view" and rows[-1][0]["text"] == "Ko‘rinish: Admin"
     index.handle_update(press(OWNER, "me:view"))
     kb = edits[-1][1]["inline_keyboard"]
-    assert [b["callback_data"] for row in kb for b in row] == ["view:admin", "view:analyst", "view:economist", "view:leader"]
-    assert [b["text"] for row in kb for b in row if b["text"].startswith("✓")] == ["✓ Admin"]
+    assert [[(b["text"], b["callback_data"]) for b in row] for row in kb] == [
+        [("✓ Admin", "view:admin")], [("Iqtisodchi", "view:economist")], [("Rahbariyat", "view:leader")]]
+    index.handle_update(press(OWNER, "view:analyst"))               # an old message still has the role that is gone
+    assert edits[-1][1]["inline_keyboard"] == kb and index.auth.owner_view(index.q) == "admin"
 
     index.handle_update(press(OWNER, "view:leader"))
     assert edits[-1][0] == "Ko‘rinish: Rahbariyat"

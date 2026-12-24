@@ -1,4 +1,4 @@
-// Smooth changes for every filter and switch, in the analyst, admin and leader apps alike.
+// Smooth changes for every filter and switch, in the economist, admin and leader apps alike.
 // The screens re-render their HTML on each change, so the old element is gone by the time the
 // new one appears; this module remembers what each control looked like and moves the new one
 // from there:

@@ -2,7 +2,7 @@
 // person in takes a role and a term, nothing to type for them), channels.
 import { api, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast, validity } from './lib.js';
 
-const ROLES = ['analyst', 'economist', 'admin', 'leader'];
+const ROLES = ['economist', 'admin', 'leader'];
 const TERMS = ['30', '90', '0'];
 const STATES = ['active', 'pending', 'expired', 'blocked'];
 const TERM_DAYS = { 30: 30, 90: 90, 0: null };
@@ -230,7 +230,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
 
   const roleTermHTML = () => `
         <div class="field"><span class="label" id="roleLabel">${esc(t('admin.role'))}</span>
-          <div class="seg grid2" role="group" aria-labelledby="roleLabel">${segHTML(ROLES.map((r) => [r, t('roles.' + r)]), form.role, 'role')}</div></div>
+          <div class="seg" role="group" aria-labelledby="roleLabel">${segHTML(ROLES.map((r) => [r, t('roles.' + r)]), form.role, 'role')}</div></div>
         <div class="field"><span class="label" id="termLabel">${esc(t('admin.term'))}</span>
           <div class="seg" role="group" aria-labelledby="termLabel">${segHTML(TERMS.map((x) => [x, t('admin.terms.' + x)]), form.term, 'term')}</div></div>`;
 
@@ -309,7 +309,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
     if (page.action === 'role') {
       return `<section class="card stack">
         <h2>${esc(t('admin.changeRole'))}</h2>
-        <div class="seg grid2" role="group">${segHTML(ROLES.map((r) => [r, t('roles.' + r)]), form.role, 'role')}</div>
+        <div class="seg" role="group">${segHTML(ROLES.map((r) => [r, t('roles.' + r)]), form.role, 'role')}</div>
         ${buttons(t('admin.confirm'))}</section>`;
     }
     if (page.action === 'delete') {
@@ -391,12 +391,12 @@ export function renderAdmin(root, nav, state, opts = {}) {
 
   // -------------------------------------------------------------- open ----
   function openCreate() {
-    form = { role: 'analyst', term: '30', loginMode: 'auto', pwMode: 'auto', login: '', pw: '', showPw: false };
+    form = { role: 'economist', term: '30', loginMode: 'auto', pwMode: 'auto', login: '', pw: '', showPw: false };
     page = { type: 'create' };
     draw();
   }
   function openGrant(request) {
-    form = { role: (request.account || {}).role || 'analyst', term: '30' };
+    form = { role: (request.account || {}).role || 'economist', term: '30' };
     page = { type: 'grant', request };
     draw();
   }

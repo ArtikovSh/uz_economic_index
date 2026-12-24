@@ -39,7 +39,7 @@ create table if not exists bot_cards (     -- Telegram file id of each rendered 
     primary key (kind, period, lang)
 );
 alter table bot_users add column if not exists board_mid bigint;   -- the board widget's message
-alter table bot_users add column if not exists board_key text;     -- its role and language ('analyst:uz')
+alter table bot_users add column if not exists board_key text;     -- its kind and language ('analyst:uz', see _board)
 alter table bot_users    enable row level security;
 alter table bot_settings enable row level security;
 alter table bot_cards    enable row level security;
@@ -108,7 +108,7 @@ T = {
         "web_ended": "Barcha brauzer seanslari yopildi.",
         "rejected": "Kirish so‘rovingiz rad etildi.",
         "no_app": "Mini App hali ulanmagan.",
-        "roles": {"admin": "Admin", "analyst": "Analitik", "economist": "Iqtisodchi", "leader": "Rahbariyat"},
+        "roles": {"admin": "Admin", "economist": "Iqtisodchi", "leader": "Rahbariyat"},
         "view_btn": "Ko‘rinish: {x}", "view_title": "Qaysi rol ko‘zi bilan ko‘rasiz?",
         "view_note": "Bot va Mini App o‘sha rol foydalanuvchisiga qanday ko‘rinsa, shunday ko‘rinadi. Huquqlaringiz o‘zgarmaydi, qaytish: /me.",
         "view_done": "Ko‘rinish: {x}",
@@ -193,7 +193,7 @@ T = {
         "web_ended": "Все сеансы в браузере завершены.",
         "rejected": "Ваш запрос на доступ отклонён.",
         "no_app": "Mini App ещё не подключено.",
-        "roles": {"admin": "Админ", "analyst": "Аналитик", "economist": "Экономист", "leader": "Руководство"},
+        "roles": {"admin": "Админ", "economist": "Экономист", "leader": "Руководство"},
         "view_btn": "Вид: {x}", "view_title": "Глазами какой роли смотреть?",
         "view_note": "Бот и Mini App выглядят так, как их видит пользователь этой роли. Ваши права не меняются, вернуться: /me.",
         "view_done": "Вид: {x}",
@@ -278,7 +278,7 @@ T = {
         "web_ended": "All browser sessions are closed.",
         "rejected": "Your access request was declined.",
         "no_app": "The Mini App is not connected yet.",
-        "roles": {"admin": "Admin", "analyst": "Analyst", "economist": "Economist", "leader": "Leadership"},
+        "roles": {"admin": "Admin", "economist": "Economist", "leader": "Leadership"},
         "view_btn": "View as: {x}", "view_title": "Which role do you want to see the bot as?",
         "view_note": "The bot and the Mini App look the way a user with that role sees them. Your rights do not change; to come back: /me.",
         "view_done": "View as: {x}",

@@ -1,8 +1,8 @@
 """
 The board widget (Bot API 10.4): one message per person with a day / week / month switch,
-EAI and ESI with a bar chart for analysts, the Mini App's speedometer for leaders.
+the Mini App's speedometer for leaders, EAI and ESI with a bar chart for everybody else.
 
-The widget's HTML (_widgets/*.html, one per role and language) never changes after it is sent;
+The widget's HTML (_widgets/*.html, one per kind and language) never changes after it is sent;
 its numbers travel as chat_data (at most 1024 bytes), so the bot updates the same message every
 morning with editMessageWidgetData and the switch there moves to the new values. The HTML reads
 them with TelegramWidget.chatData and redraws on the chatDataChanged event.
@@ -19,7 +19,7 @@ import _leader as leader
 HTML_LIMIT, HTML_ZIPPED_LIMIT, DATA_LIMIT = 32768, 4096, 1024
 HERE = Path(__file__).resolve().parent / "_widgets"
 KINDS = ("kun", "hafta", "oy")
-BARS = 7                                   # periods in the analyst chart
+BARS = 7                                   # periods in the bar chart
 
 LABELS = {
     "uz": {"tabs": ["Kun", "Hafta", "Oy"], "eai": "E’tibor (EAI), %", "esi": "Kayfiyat (ESI)",
@@ -44,13 +44,15 @@ LABELS = {
                       "October", "November", "December"],
            "short": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]},
 }
+# The two kinds of board: "leader", and "analyst" for everybody else. Each person's board is remembered
+# under its kind (bot_users.board_key), so with another name they would all get a new board.
 WIDGET_KEYS = {"analyst": ("tabs", "eai", "esi", "n", "pp", "dec"),
                "leader": ("tabs", "prev", "change", "pts", "none", "tone")}
 HEIGHT = {"analyst": 256, "leader": 310}             # px: the content plus a little air
 
 
 def html(role, lang):
-    """The widget's HTML for a role ('analyst' or 'leader') in a language, its labels built in."""
+    """The widget's HTML for a kind of board ('analyst' or 'leader') in a language, its labels built in."""
     labels = {k: LABELS[lang][k] for k in WIDGET_KEYS[role]}
     src = (HERE / f"{role}.html").read_text(encoding="utf-8")
     return src.replace("/*L*/{}", json.dumps(labels, ensure_ascii=False, separators=(",", ":")))

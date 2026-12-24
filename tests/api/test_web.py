@@ -62,7 +62,7 @@ def _cookie(headers):
     return raw.split(";", 1)[0].split("=", 1)[1]
 
 
-def person(server, uid=210, role="analyst"):
+def person(server, uid=210, role="economist"):
     """Somebody who is in, by Telegram account -> their account."""
     acc = admin_create(server, role=role)["account"]
     index.auth._bind(index.q, acc["id"], U(uid))
@@ -130,7 +130,7 @@ def test_sign_in_with_the_number_then_the_same_data(server, sent, web_on):
     code, out, _ = wcall(server, cookie=cookie)
     assert code == 200 and out["auth"] == "ok" and out["me"]["login"] == acc["login"] and "stats" in out
     assert wcall(server, action="lang", body={"lang": "ru"}, cookie=cookie)[0] == 200
-    assert wcall(server, action="admin", cookie=cookie)[0] == 403     # an analyst is an analyst here too
+    assert wcall(server, action="admin", cookie=cookie)[0] == 403     # an economist is an economist here too
 
 
 @pytest.mark.parametrize("pick,answer", [("other", "Raqam mos kelmadi"), ("Bu men emasman", "Kirish rad etildi")])

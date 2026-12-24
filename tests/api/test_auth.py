@@ -85,7 +85,7 @@ def call(url, user, action=None, body=None, init=None):
         return e.code, json.loads(e.read())
 
 
-def admin_create(server, role="analyst", term="30"):
+def admin_create(server, role="economist", term="30"):
     code, r = call(server, U(OWNER), "create", {"role": role, "term": term})
     assert code == 200 and r["ok"], r
     return r
@@ -105,16 +105,16 @@ def test_login_binds_to_one_telegram_account(server, fresh_db):
     assert call(server, U(11))[1] == {"auth": "login", "lang": None, "request_open": False}
     acc = admin_create(server)
     login, pw = acc["account"]["login"], acc["password"]
-    assert login == "analyst.01"
+    assert login == "economist.01"
 
     code, r = call(server, U(11), "login", {"login": login, "password": pw + "x"})
     assert code == 401 and r["error"] == "invalid"
-    code, r = call(server, U(11), "login", {"login": " Analyst.01 ", "password": pw})
+    code, r = call(server, U(11), "login", {"login": " Economist.01 ", "password": pw})
     assert code == 200 and r == {"ok": True}
     chat, text, kw = fresh_db[-1]                                   # the bot confirms in the chat
     assert chat == 11 and "Hisob faollashtirildi" in text and login in text
     code, r = call(server, U(11))
-    assert r["auth"] == "ok" and r["me"]["login"] == login and r["me"]["role"] == "analyst"
+    assert r["auth"] == "ok" and r["me"]["login"] == login and r["me"]["role"] == "economist"
     assert r["me"]["is_admin"] is False
     assert "T" in r["me"]["expires_at"]                             # ISO 8601: iOS Safari parses it
 
@@ -169,7 +169,7 @@ def test_a_request_shows_the_account_its_sender_had(server, fresh_db):
     assert call(server, U(120), "logout")[0] == 200
     assert call(server, U(120), "request", {"full_name": "Aziz K", "reason": "reset"})[0] == 200
     rq = call(server, U(OWNER), "admin")[1]["requests"][0]
-    assert rq["account"] == {"id": acc["account"]["id"], "login": "analyst.01", "state": "pending", "role": "analyst",
+    assert rq["account"] == {"id": acc["account"]["id"], "login": "economist.01", "state": "pending", "role": "economist",
                              "has_password": True}
     assert call(server, U(OWNER), "close", {"request_id": rq["id"]})[0] == 200
 
@@ -221,8 +221,8 @@ def test_admin_actions_need_an_admin(server):
 
 def test_logins_are_numbered_per_role(server):
     names = [admin_create(server, role=r)["account"]["login"]
-             for r in ("analyst", "analyst", "economist", "analyst")]
-    assert names == ["analyst.01", "analyst.02", "economist.01", "analyst.03"]
+             for r in ("economist", "economist", "leader", "economist")]
+    assert names == ["economist.01", "economist.02", "leader.01", "economist.03"]
 
 
 def test_bad_or_stale_init_data(server):
@@ -342,11 +342,11 @@ def test_bot_account_commands(fresh_db, monkeypatch):
     monkeypatch.setattr(index, "answer_cb", lambda cb_id, text=None: answers.append(text))
     index.handle_update(upd(OWNER, "/approve 5 economist"))
     assert "admin panelida" in fresh_db[-1][1]
-    acc = _auth.create_account(index.q, OWNER, "analyst", "30")
+    acc = _auth.create_account(index.q, OWNER, "economist", "30")
     assert _auth.login(index.q, U(502), acc["account"]["login"], acc["password"])["ok"]
     index.handle_update(upd(502, "/me"))
     chat, text, kw = fresh_db[-1]
-    assert "analyst.01" in text and "Analitik" in text and "Kunlik xulosa: yoqilgan" in text
+    assert "economist.01" in text and "Iqtisodchi" in text and "Kunlik xulosa: yoqilgan" in text
     index.handle_update(press(502, "me:digest"))
     assert answers[-1] == "Kunlik xulosa o‘chirildi" and "o‘chirilgan" in edits[-1][1]
     assert index.bot.user_row(index.q, 502)["digest"] is False
@@ -394,14 +394,14 @@ def test_admin_types_login_and_password(server, fresh_db):
     code, r = admin("create", {"role": "economist", "term": "90", "login": "A.Karimov", "password": "Sirli-parol7"})
     assert code == 200 and r["account"]["login"] == "a.karimov" and r["password"] == "Sirli-parol7"
     assert admin("check_login", {"login": "a.karimov"})[1]["state"] == "taken"
-    assert admin("create", {"role": "analyst", "term": "30", "login": "a.karimov"}) == (409, {"ok": False, "error": "login_taken"})
-    assert admin("create", {"role": "analyst", "term": "30", "login": "1x"})[1]["error"] == "bad_login"
-    assert admin("create", {"role": "analyst", "term": "30", "password": "weak"})[1]["error"] == "weak_password"
-    assert admin("create", {"role": "analyst", "term": "30", "login": "b.ali", "password": "b.ali-2026x"})[1]["error"] == "weak_password"
+    assert admin("create", {"role": "economist", "term": "30", "login": "a.karimov"}) == (409, {"ok": False, "error": "login_taken"})
+    assert admin("create", {"role": "economist", "term": "30", "login": "1x"})[1]["error"] == "bad_login"
+    assert admin("create", {"role": "economist", "term": "30", "password": "weak"})[1]["error"] == "weak_password"
+    assert admin("create", {"role": "economist", "term": "30", "login": "b.ali", "password": "b.ali-2026x"})[1]["error"] == "weak_password"
     assert call(server, U(301), "login", {"login": "a.karimov", "password": "Sirli-parol7"})[0] == 200
 
     ov = admin("admin")[1]
-    assert ov["next_login"] == {"analyst": "analyst.01", "economist": "economist.01", "admin": "admin.01", "leader": "leader.01"}
+    assert ov["next_login"] == {"economist": "economist.01", "admin": "admin.01", "leader": "leader.01"}
     aid = ov["accounts"][0]["id"]
     assert admin("reset", {"id": aid, "password": "a.karimov99"})[1]["error"] == "weak_password"
     code, r = admin("reset", {"id": aid, "password": "Yangi-parol8"})
@@ -615,16 +615,16 @@ def test_admin_deletes_users_and_channels(server, fresh_db):
 
 def test_admin_changes_roles(server):
     admin = lambda action, body=None, who=OWNER: call(server, U(who), action, body)
-    acc = admin_create(server)                                         # an analyst
+    acc = admin_create(server)                                         # an economist
     aid, login = acc["account"]["id"], acc["account"]["login"]
     assert call(server, U(170), "login", {"login": login, "password": acc["password"]})[0] == 200
-    assert call(server, U(170), "admin")[0] == 403                    # no admin panel for an analyst
+    assert call(server, U(170), "admin")[0] == 403                    # no admin panel for an economist
     code, r = admin("role", {"id": aid, "role": "admin"})
     assert code == 200 and r["account"] == {"id": aid, "login": login, "role": "admin"}
     assert call(server, U(170), "admin")[0] == 200                    # the same login, now an admin
-    assert call(server, U(170), "role", {"id": aid, "role": "analyst"}) == (409, {"ok": False, "error": "self_role"})
+    assert call(server, U(170), "role", {"id": aid, "role": "economist"}) == (409, {"ok": False, "error": "self_role"})
     assert admin("role", {"id": aid, "role": "boss"})[0] == 400
-    assert admin("role", {"id": 999999, "role": "analyst"})[1]["error"] == "not_found"
+    assert admin("role", {"id": 999999, "role": "economist"})[1]["error"] == "not_found"
     assert admin("role", {"id": aid, "role": "economist"})[0] == 200
     assert call(server, U(170))[1]["me"]["role"] == "economist" and call(server, U(170), "admin")[0] == 403
 

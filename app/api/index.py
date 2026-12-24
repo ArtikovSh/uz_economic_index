@@ -19,7 +19,7 @@ quarter / year): EAI = % of non-ad posts that are economic, ESI = 100*(pos-neg)/
 
 Access: only people an admin let in can use the bot and the Mini App, by their Telegram account:
 an approved request or an older login + password (_auth.py); BOT_ADMIN_ID is always the owner-admin.
-Roles: analyst / economist / admin / leader.
+Roles: economist / admin / leader.
 Admins also manage the channel list the pipeline collects (_channels.py). The bot's words in
 three languages are in _bot.py; /setup (_botsetup.py) configures its profile and icons.
 
@@ -324,10 +324,10 @@ def view_text(lang):
 
 
 def view_kb(lang, current):
-    """The choice of view (the owner, admins), two roles a row; the current one is marked."""
+    """The choice of view (the owner, admins), one role a row; the current one is marked."""
     names = bot.tr(lang, "roles")
-    buttons = [bot.button(("✓ " if r == current else "") + names[r], callback_data=f"view:{r}") for r in ("admin", "analyst", "economist", "leader")]
-    return {"inline_keyboard": [buttons[i:i + 2] for i in range(0, len(buttons), 2)]}
+    return {"inline_keyboard": [[bot.button(("✓ " if r == current else "") + names[r], callback_data=f"view:{r}")]
+                                for r in ("admin", "economist", "leader")]}
 
 
 def switch_view(chat_id, frm, acc, role, lang, em, mid=None):
@@ -828,9 +828,9 @@ def handle_callback(cq):
         return gate(chat_id, state, lang, em)
     if acc.get("can_view") and (data == "me:view" or parts[0] == "view"):   # from any view
         answer_cb(cq["id"])
-        if data == "me:view":
-            return edit(chat_id, mid, view_text(lang), view_kb(lang, acc["role"]))
-        return switch_view(chat_id, frm, acc, parts[1] if len(parts) > 1 else "", lang, em, mid)
+        if parts[0] == "view" and switch_view(chat_id, frm, acc, parts[-1], lang, em, mid):
+            return
+        return edit(chat_id, mid, view_text(lang), view_kb(lang, acc["role"]))   # also for a role that is gone
     if parts[:2] == ["web", "n"]:
         answer_cb(cq["id"])
         return web_answer(chat_id, mid, frm, acc, parts, lang, em)

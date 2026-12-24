@@ -60,7 +60,7 @@ def test_leader_login_and_role_change_reset_menu(account, fresh_db, monkeypatch)
     assert fresh_db[-1][1].startswith("<b>Sentiment Monitor</b>")
     assert events[-1][1]["menu_button"]["type"] == "web_app"
     index.bot.set_lang(index.q, 701, "uz")
-    index.q("update accounts set role='analyst' where id=%s", (account,))
+    index.q("update accounts set role='economist' where id=%s", (account,))
     index.handle_update(upd(701, "/start"))
     assert index.bot.home_text("uz") == fresh_db[-1][1]
     assert events[-1][1] == {"chat_id": 701}

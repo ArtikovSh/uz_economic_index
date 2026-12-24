@@ -64,7 +64,7 @@ export const logo = (size = 36) =>
 const D = {
   uz: {
     auth: {
-      tag: 'O‘zbekiston iqtisodiy yangiliklar indeksi', login: 'Login', loginPh: 'Masalan, analyst.07',
+      tag: 'O‘zbekiston iqtisodiy yangiliklar indeksi', login: 'Login', loginPh: 'Masalan, economist.07',
       password: 'Parol', passwordPh: 'Parolni kiriting', showPw: 'Parolni ko‘rsatish', hidePw: 'Parolni yashirish',
       signIn: 'Kirish',
       ask: 'Ruxsat so‘rash', askBtn: 'So‘rov yuborish', closed: 'Avvalgi so‘rovingiz yopilgan.',
@@ -145,7 +145,7 @@ const D = {
       removeChannel: 'Kanalni o‘chirish', removeChannelNote: 'Kanal ro‘yxatdan o‘chiriladi va boshqa yig‘ilmaydi. Yig‘ilgan xabarlari arxivda qoladi.',
       removed: 'O‘chirildi', rename: 'Nomini o‘zgartirish', renameNote: 'Ilovada ko‘rinadigan qisqa nom. Bo‘sh qoldirsangiz, Telegram’dagi nomdan avtomatik olinadi.', save: 'Saqlash',
     },
-    roles: { analyst: 'Analitik', economist: 'Iqtisodchi', admin: 'Admin', leader: 'Rahbariyat' },
+    roles: { economist: 'Iqtisodchi', admin: 'Admin', leader: 'Rahbariyat' },
     time: { today: 'Bugun, {hm}', yesterday: 'Kecha, {hm}' },
     dash: { title: 'Sentiment Monitor', users: 'Admin paneli', account: 'Hisob', logout: 'Hisobdan chiqish', view: 'Ko‘rinish' },
     tabs: { home: 'Asosiy', topics: 'Mavzular', posts: 'Xabarlar', method: 'Metodika' },
@@ -193,7 +193,7 @@ const D = {
   },
   ru: {
     auth: {
-      tag: 'Индекс экономических новостей Узбекистана', login: 'Логин', loginPh: 'Например, analyst.07',
+      tag: 'Индекс экономических новостей Узбекистана', login: 'Логин', loginPh: 'Например, economist.07',
       password: 'Пароль', passwordPh: 'Введите пароль', showPw: 'Показать пароль', hidePw: 'Скрыть пароль',
       signIn: 'Войти',
       ask: 'Запросить доступ', askBtn: 'Отправить запрос', closed: 'Ваш предыдущий запрос закрыт.',
@@ -274,7 +274,7 @@ const D = {
       removeChannel: 'Удалить канал', removeChannelNote: 'Канал исчезнет из списка и больше не будет собираться. Собранные новости останутся в архиве.',
       removed: 'Удалено', rename: 'Изменить название', renameNote: 'Короткое название в приложении. Если оставить пустым, оно берётся из названия в Telegram.', save: 'Сохранить',
     },
-    roles: { analyst: 'Аналитик', economist: 'Экономист', admin: 'Админ', leader: 'Руководство' },
+    roles: { economist: 'Экономист', admin: 'Админ', leader: 'Руководство' },
     time: { today: 'Сегодня, {hm}', yesterday: 'Вчера, {hm}' },
     dash: { title: 'Sentiment Monitor', users: 'Админ-панель', account: 'Аккаунт', logout: 'Выйти из аккаунта', view: 'Вид' },
     tabs: { home: 'Главная', topics: 'Темы', posts: 'Новости', method: 'Методика' },
@@ -322,7 +322,7 @@ const D = {
   },
   en: {
     auth: {
-      tag: 'Uzbekistan economic news index', login: 'Login', loginPh: 'e.g. analyst.07',
+      tag: 'Uzbekistan economic news index', login: 'Login', loginPh: 'e.g. economist.07',
       password: 'Password', passwordPh: 'Enter your password', showPw: 'Show password', hidePw: 'Hide password',
       signIn: 'Sign in',
       ask: 'Ask for access', askBtn: 'Send the request', closed: 'Your previous request was closed.',
@@ -403,7 +403,7 @@ const D = {
       removeChannel: 'Delete channel', removeChannelNote: 'The channel leaves the list and is no longer collected. Its collected posts stay in the archive.',
       removed: 'Deleted', rename: 'Rename', renameNote: 'The short name shown in the app. Leave it empty to take it from the Telegram title.', save: 'Save',
     },
-    roles: { analyst: 'Analyst', economist: 'Economist', admin: 'Admin', leader: 'Leadership' },
+    roles: { economist: 'Economist', admin: 'Admin', leader: 'Leadership' },
     time: { today: 'Today, {hm}', yesterday: 'Yesterday, {hm}' },
     dash: { title: 'Sentiment Monitor', users: 'Admin panel', account: 'Account', logout: 'Sign out', view: 'View as' },
     tabs: { home: 'Overview', topics: 'Topics', posts: 'News', method: 'Method' },
@@ -666,7 +666,7 @@ export function toast(text, ms = 1800) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), ms);
 }
-/** Two letters for an avatar: "Dilnoza Karimova" -> DK, "analyst.07" -> A7. */
+/** Two letters for an avatar: "Dilnoza Karimova" -> DK, "economist.07" -> E7. */
 export function initials(name) {
   const [, prefix, num] = /^([a-z]+)\.(\d+)$/.exec(name) || [];
   if (prefix) return (prefix === 'admin' ? 'AD' : prefix.charAt(0).toUpperCase()) + parseInt(num, 10);
@@ -755,11 +755,11 @@ export function openSheet(root, title, html, mount) {
 // ------------------------------------------------------------ the view -------
 // The bot owner and admins can look at the app through any role (to check what each role sees);
 // their rights stay, and the picker is there in every view (dashboard account, leader settings).
-export const VIEW_ROLES = ['admin', 'analyst', 'economist', 'leader'];
+export const VIEW_ROLES = ['admin', 'economist', 'leader'];
 
 export function viewPicker(current) {
   return `<div class="field"><span class="label" id="viewLabel">${esc(t('dash.view'))}</span>
-    <div class="seg grid2" role="group" aria-labelledby="viewLabel">${VIEW_ROLES.map((r) =>
+    <div class="seg" role="group" aria-labelledby="viewLabel">${VIEW_ROLES.map((r) =>
       `<button type="button" data-view="${r}" aria-pressed="${r === current}">${esc(t('roles.' + r))}</button>`).join('')}</div></div>`;
 }
 
