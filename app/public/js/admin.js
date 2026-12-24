@@ -1,6 +1,6 @@
 // Admin panel: users (an account page per user; a new one by hand gets a login and a password), requests (letting a
 // person in takes a role and a term, nothing to type for them), channels.
-import { api, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast, validity } from './lib.js';
+import { api, channelPic, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast, validity } from './lib.js';
 import { openExcel } from './excel.js';
 import { follow, goUp, showing } from './route.js';
 import { openShell } from './shell.js';
@@ -246,7 +246,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
       <section class="card users table" aria-label="${esc(t('admin.tabChannels'))}">
         ${list.map((c) => `
           <div class="user">
-            <span class="avatar">${esc((c.display || c.handle.slice(1)).charAt(0).toUpperCase())}</span>
+            ${channelPic(c.pic, c.display || c.handle.slice(1))}
             <span class="who">
               <span class="line1"><b>${esc(c.display || c.title || c.handle)}</b>
                 <span class="pill ${c.active ? 'active' : 'expired'}"><span class="dot"></span>${esc(t(c.active ? 'admin.chanActive' : 'admin.chanPaused'))}</span></span>

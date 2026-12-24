@@ -193,7 +193,7 @@ const D = {
       macro: 'Makroiqtisodiyot', central_bank: 'Markaziy bank', banking_finance: 'Bank va moliya',
       labour_income: 'Mehnat va daromad', energy_utility: 'Energetika', business: 'Biznes', transport: 'Transport', construction_realty: 'Qurilish',
     },
-    excel: { all: 'Butun davr', period: 'Davr', posts: 'Iqtisodiy xabarlar', get: 'Yuklab olish', send: 'Bot orqali olish',
+    excel: { all: 'Butun davr', period: 'Davr', posts: 'Iqtisodiy xabarlar', base: 'Butun baza', baseMax: '3 oygacha davr uchun', get: 'Yuklab olish', send: 'Bot orqali olish',
       making: 'Tayyorlanmoqda…', saved: 'Fayl yuklab olindi', sent: 'Bot faylni yubordi' },
     langTitle: 'Til',
   },
@@ -326,7 +326,7 @@ const D = {
       macro: 'Макроэкономика', central_bank: 'Центральный банк', banking_finance: 'Банки и финансы',
       labour_income: 'Труд и доходы', energy_utility: 'Энергетика', business: 'Бизнес', transport: 'Транспорт', construction_realty: 'Строительство',
     },
-    excel: { all: 'Весь период', period: 'Период', posts: 'Экономические новости', get: 'Скачать', send: 'Получить через бота',
+    excel: { all: 'Весь период', period: 'Период', posts: 'Экономические новости', base: 'Вся база', baseMax: 'для периода до 3 месяцев', get: 'Скачать', send: 'Получить через бота',
       making: 'Готовится…', saved: 'Файл скачан', sent: 'Бот отправил файл' },
     langTitle: 'Язык',
   },
@@ -459,7 +459,7 @@ const D = {
       macro: 'Macroeconomy', central_bank: 'Central bank', banking_finance: 'Banking & finance',
       labour_income: 'Labour & income', energy_utility: 'Energy', business: 'Business', transport: 'Transport', construction_realty: 'Construction',
     },
-    excel: { all: 'All time', period: 'Period', posts: 'Economic posts', get: 'Download', send: 'Get it from the bot',
+    excel: { all: 'All time', period: 'Period', posts: 'Economic posts', base: 'Full base', baseMax: 'for up to 3 months', get: 'Download', send: 'Get it from the bot',
       making: 'Preparing…', saved: 'File downloaded', sent: 'The bot sent the file' },
     langTitle: 'Language',
   },
@@ -704,6 +704,9 @@ export function initials(name) {
   if (prefix) return (prefix === 'admin' ? 'AD' : prefix.charAt(0).toUpperCase()) + parseInt(num, 10);
   return String(name).split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('');
 }
+/** A channel's Telegram picture over its first letter, which stays when there is no picture or it does not load. */
+export const channelPic = (pic, name) => `<span class="avatar chan" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}${
+  pic ? `<img src="/api/index?pic=${esc(pic)}" alt="" onerror="this.remove()">` : ''}</span>`;
 /** A t.me link: inside Telegram it opens in place, in a browser in a new tab. */
 export function openTelegram(url) {
   if (!inTelegram) return window.open(url, '_blank', 'noopener');

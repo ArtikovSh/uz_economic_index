@@ -126,7 +126,10 @@ create table if not exists channels (
     active      boolean not null default true,
     added_at    timestamptz not null default now(),
     added_by    bigint,
-    changed_at  timestamptz
+    changed_at  timestamptz,
+    photo       bytea,                     -- its picture, a small JPEG
+    photo_key   text,                      -- the app asks for the picture by this
+    photo_uid   text                       -- Telegram's own id of it: a new picture has a new one
 );
 
 -- ---------- the bot's own state (app/api/_bot.py) --------------------

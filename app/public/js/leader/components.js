@@ -1,4 +1,4 @@
-import { esc, icon, setBack, t } from '../lib.js';
+import { channelPic, esc, icon, setBack, t } from '../lib.js';
 import { num, signed } from '../fmt.js';
 import { animate, outCubic } from './motion.js';
 import { label, TOPICS } from './model.js';
@@ -43,7 +43,7 @@ export function channelPicker(channels, selected, allowEmpty) {
     <div class="leader-picker-meta"><span data-selected>${text('leader.selected', { a: num(selected.length), b: num(channels.length) })}</span>
       <button class="link" data-select-all>${text(all && allowEmpty ? 'leader.clearAll' : 'leader.selectAll')}</button></div>
     <div class="leader-channels">${channels.map((c) => `<button class="leader-channel" data-channel="${esc(c.id)}" aria-pressed="${selected.includes(c.id)}">
-      <span class="leader-avatar">${esc(c.name.slice(0, 2).toUpperCase())}</span><span class="leader-channel-name"><b>${esc(c.name)}</b><small>${esc(c.id)}</small></span>
+      ${channelPic(c.pic, c.name)}<span class="leader-channel-name"><b>${esc(c.name)}</b><small>${esc(c.id)}</small></span>
       <span class="leader-check">${icon('check', 12, 3)}</span></button>`).join('')}</div>`;
 }
 export function bindPicker(root, channels, selected, allowEmpty, change) {

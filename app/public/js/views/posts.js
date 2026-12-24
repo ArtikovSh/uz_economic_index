@@ -1,5 +1,5 @@
 // News: economic posts of a day or a date range, filtered by topic, tone and channel.
-import { api, errorText, esc, haptic, icon, openTelegram, segHTML, t } from '../lib.js';
+import { api, channelPic, errorText, esc, haptic, icon, openTelegram, segHTML, t } from '../lib.js';
 import { dayFull, monthName, num, postTime, range, views } from '../fmt.js';
 import { addDays, channelCounts, dayCount } from '../stats.js';
 import { openDates } from './dates.js';
@@ -54,7 +54,8 @@ export function renderPosts(ctx) {
   const P = ui.posts;
   const desktop = window.matchMedia('(min-width: 1024px)').matches;
   const pickerState = P.pickerState || (P.pickerState = { query: '' });
-  const channelName = (id) => (model.channels.find((c) => c.id === id) || { name: id.replace(/^@/, '') }).name;
+  const channel = (id) => model.channels.find((c) => c.id === id) || { name: id.replace(/^@/, '') };
+  const channelName = (id) => channel(id).name;
   // every channel ticked in the desktop panel is the same as no channel filter
   const chosen = P.channels.length === model.channels.length ? [] : P.channels;
   const active = P.topics.length + chosen.length + (P.tone !== 'all' ? 1 : 0);
@@ -66,14 +67,14 @@ export function renderPosts(ctx) {
   const dateLabel = P.mode === 'day' ? dayFull(P.from) : range(P.from, P.to);
 
   const card = (p) => {
-    const [cls, ic, label] = TONE_LOOK[p.s];
+    const [cls, ic, label] = TONE_LOOK[p.s], ch = channel(p.ch);
     return `
     <article class="pcard">
       <div class="ptop"><span class="tone-chip ${cls}">${icon(ic, 13, 2.2)}${esc(t(label))}</span>
         <span class="ptopic">${esc((p.ts || [p.t]).map(topicName).join(' · '))}</span><span class="ptime">${esc(postTime(p.at))}</span></div>
       ${p.head ? `<h3 class="phead">${esc(p.head)}</h3>` : ''}
       ${p.text ? `<p class="ptext">${esc(p.text)}</p>` : ''}
-      <div class="pfoot"><b>${esc(channelName(p.ch))}</b>
+      <div class="pfoot"><span class="pch">${channelPic(ch.pic, ch.name)}<b>${esc(ch.name)}</b></span>
         <span class="pviews" aria-label="${esc(t('ps.views'))}">${icon('eye', 14, 1.9)}${esc(views(p.v))}</span>
         <a class="psrc" href="${esc(p.link)}" data-link="${esc(p.link)}">${esc(t('ps.source'))}${icon('external', 14, 2)}</a></div>
     </article>`;
@@ -182,7 +183,7 @@ export function renderPosts(ctx) {
       <div class="cp-list">${list.map((c, i) => `
         <button type="button" class="cp-row" data-cp="${esc(c.id)}" aria-pressed="${picking.includes(c.id)}"
                 data-q="${esc((c.name + ' ' + c.id).toLowerCase())}" ${!expanded && i >= SHOWN ? 'hidden' : ''}>
-          <span class="avatar">${esc(c.name.charAt(0).toUpperCase())}</span>
+          ${channelPic(c.pic, c.name)}
           <span class="nm"><b>${esc(c.name)}</b><small>${esc(c.id)}</small></span>
           <span class="n">${esc(num(counts.get(c.id) || 0))}</span><span class="ck">${icon('check', 14, 2.6)}</span>
         </button>`).join('')}</div>

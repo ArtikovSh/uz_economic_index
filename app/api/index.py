@@ -13,6 +13,7 @@ method and header:
                                     browser session cookie
   * POST  /api/index?action=excel -> an admin's Excel file of a period (_excel.py): a browser gets the file
                                     itself, in Telegram the bot sends it to the chat
+  * GET   /api/index?pic=<key>   -> a channel's picture (keep_pictures)
   * GET   /api/index?cron=digest -> morning summaries (Vercel cron or the own server's timer,
                                     needs CRON_SECRET; only where the bot's webhook points)
 
@@ -31,6 +32,7 @@ Env: TELEGRAM_BOT_TOKEN, BOT_ADMIN_ID, SUPABASE_DB_URL, [WEBAPP_URL], [WEBHOOK_S
 from http.server import BaseHTTPRequestHandler
 import hashlib
 import hmac
+import io
 import json
 import os
 import re
@@ -994,7 +996,8 @@ def build_stats():
     try:
         mark = q("""select (select (count(*), max(period), sum(econ), sum(pos), sum(neg))::text
                              from indices where period_type='kun') i,
-                           (select (count(*), max(coalesce(changed_at, added_at)))::text
+                           (select (count(*), max(coalesce(changed_at, added_at)),
+                                    string_agg(photo_key, ',' order by handle))::text
                              from channels where active) c""", one=True)
     except psycopg.errors.UndefinedTable:
         mark = None
@@ -1035,10 +1038,10 @@ def _build_stats():
         if r["d"] in recent:
             recent_channels.add(r["channel"])
     try:
-        names = channels.titles(q)
+        names, pics = channels.titles(q), channels.pictures(q)
         active = [r["handle"] for r in channels.listing(q) if r["active"]]
     except psycopg.errors.UndefinedTable:
-        names, active = channels.NAMES, []
+        names, pics, active = channels.NAMES, {}, []
     # every active channel is offered in the filters, also one added after the last final day
     for c in active:
         per_channel.setdefault(c, 0)
@@ -1051,7 +1054,7 @@ def _build_stats():
         # [index into days, topic, counted posts, positive, negative, ESI share: positive, negative]
         "topics": [[day_ix[r["d"]], r["t"], r["n"], r["p"], r["g"], r["wp"], r["wg"]]
                    for r in topics if r["d"] in day_ix],
-        "channels": [{"id": c, "name": names.get(c, str(c).lstrip("@"))} for c in chan_order],
+        "channels": [{"id": c, "name": names.get(c, str(c).lstrip("@")), "pic": pics.get(c)} for c in chan_order],
         # [index into days, index into channels, economic posts] (what the posts list shows)
         "chan_days": [[day_ix[r["d"]], chan_ix[r["channel"]], r["e"]] for r in chans if r["d"] in day_ix and r["e"]],
         "channels_total": len(recent_channels),
@@ -1186,7 +1189,7 @@ def posts_page(body, channel_limit=20):
 
 # ------------------------------------------------------------ Excel file ------
 EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-EXCEL_WAIT = 20                        # seconds a second file waits for its turn: the server has one core
+EXCEL_WAIT = 45                        # seconds a second file waits for its turn: the server has one core
 BOT_FILE_MAX = 50 * 1000 * 1000        # bytes: Telegram takes no larger file from a bot
 _EXCEL_LOCK = threading.Lock()
 
@@ -1214,11 +1217,14 @@ def excel_file(body):
         _EXCEL_LOCK.release()
     if not made:
         return {"ok": False, "error": "no_data"}
-    data, n = made
-    print(f"EXCEL {lo}..{hi} {lang}: {n} posts, {len(data) / 1e6:.1f} MB, {time.time() - t0:.1f} s")
+    data, n, base = made
+    print(f"EXCEL {lo}..{hi} {lang}: {n} posts of {base or '-'}, {len(data) / 1e6:.1f} MB, {time.time() - t0:.1f} s")
     when = bot.day_label(lo, lang) if lo == hi else bot.range_label(lo, hi, lang)
+    facts = [(bot.tr(lang, "excel_posts"), bot.num(n, lang))]
+    if base is not None:
+        facts.append((excel.WORDS[lang]["sheets"]["base"], bot.num(base, lang)))
     return {"ok": True, "file": data, "name": f"{bot.BRAND.replace(' ', '_')}_{lo}_{hi}.xlsx",
-            "caption": bot.facts_text(when, [(bot.tr(lang, "excel_posts"), bot.num(n, lang))])}
+            "caption": bot.facts_text(when, facts)}
 
 
 def send_file(chat_id, made):
@@ -1258,7 +1264,7 @@ WEB_ONLY_TELEGRAM = ("login", "quick", "logout", "request")    # these change wh
 
 
 def channel_info(handle):
-    """Title of a public Telegram channel, from the Bot API (it answers for any public one)."""
+    """Title and picture of a public Telegram channel, from the Bot API (it answers for any public one)."""
     if not BOT_TOKEN:
         return {"ok": False, "error": "tg_unavailable"}
     try:
@@ -1271,7 +1277,69 @@ def channel_info(handle):
     chat = data["result"]
     if chat.get("type") != "channel":
         return {"ok": False, "error": "not_channel"}
-    return {"ok": True, "title": chat.get("title") or handle}
+    photo = chat.get("photo") or {}
+    return {"ok": True, "title": chat.get("title") or handle,
+            "photo": photo.get("small_file_id"), "photo_uid": photo.get("small_file_unique_id")}
+
+
+# -------------------------------------------------------- channel pictures ----
+PICTURE_EVERY = 24 * 3600              # seconds between two looks at the channels' pictures...
+PICTURE_AGAIN = 15 * 60                # ...and after a failed one; four times longer after each next failure
+PICTURE_SIDE = 160                     # pixels: Telegram's small chat photo, sharp enough for a 40 px circle
+_PICTURES = {}                         # key -> JPEG, so that an open page does not ask the database 20 times
+
+
+def small_jpeg(raw):
+    """Whatever picture Telegram gave, as a small JPEG of our own."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(raw)).convert("RGB")
+    im.thumbnail((PICTURE_SIDE, PICTURE_SIDE))
+    out = io.BytesIO()
+    im.save(out, "JPEG", quality=90, optimize=True)
+    return out.getvalue()
+
+
+def telegram_file(file_id):
+    """The bytes of a file. Its address holds the bot's token, and so does the text of an error: never print them."""
+    path = tg("getFile", {"file_id": file_id}, timeout=10)["file_path"]
+    r = requests.get(f"{API.replace('/bot', '/file/bot', 1)}/{path}", timeout=10)
+    if r.status_code != 200:
+        raise botsetup.TgError(str(r.status_code))
+    return r.content
+
+
+def update_picture(handle, info):
+    """Keeps a channel's picture as Telegram has it now (`info`: channel_info) -> "new", "same" or "failed"; after
+    a failure the channel keeps the one it had."""
+    try:
+        if not info["ok"]:
+            raise botsetup.TgError(info["error"])
+        have = q("select photo_uid from channels where handle=%s", (handle,), one=True)["photo_uid"]
+        if info.get("photo_uid") == have:
+            return "same"
+        jpeg = small_jpeg(telegram_file(info["photo"])) if info.get("photo") else None
+        channels.set_picture(q, handle, info.get("photo_uid"), jpeg)
+        return "new"
+    except Exception as e:
+        print("CHANNEL PICTURE failed:", handle, e if isinstance(e, botsetup.TgError) else type(e).__name__)
+        return "failed"
+
+
+def keep_pictures(wait=time.sleep):
+    """The own server's background work (deploy/serve.py): the channels' pictures when it starts, then once a day."""
+    again = PICTURE_AGAIN
+    while True:
+        try:
+            ensure_schema()
+            done = [update_picture(h, channel_info(h)) for h in leader.active(q)]
+            print(f"CHANNEL PICTURES: {len(done)} channels, {done.count('new')} new, {done.count('failed')} failed")
+            failed = "failed" in done
+        except Exception as e:
+            print("CHANNEL PICTURES failed:", type(e).__name__)
+            failed = True
+        wait(again if failed else PICTURE_EVERY)
+        again = min(4 * again, PICTURE_EVERY) if failed else PICTURE_AGAIN
 
 
 def app_action(user, action, body):
@@ -1319,6 +1387,8 @@ def app_action(user, action, body):
             r = excel_file(body)
         elif action == "channel_add":
             r = channels.add(q, user["id"], body.get("handle"), channel_info)
+            if r["ok"]:
+                update_picture(r["channel"]["handle"], r.pop("info"))
         elif action == "channel_rename":
             r = channels.rename(q, str(body.get("handle") or ""), body.get("name"))
         elif action == "channel_delete":
@@ -1390,6 +1460,21 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
+
+    def _picture(self, key):
+        """A channel's picture. Nobody is asked to sign in (an <img> cannot): only those the app gave the key to
+        know it, and the picture is a public one anyway. It never changes under its key, so a browser keeps it."""
+        data = _PICTURES.get(key)
+        if not data and re.fullmatch(r"[0-9a-f]{32}", key):
+            data = channels.picture(q, key)
+            if data:
+                _PICTURES[key] = data
+        self.send_response(200 if data else 404)
+        self.send_header("Content-Type", "image/jpeg" if data else "text/plain")
+        self.send_header("Content-Length", str(len(data or b"")))
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if data else "no-store")
+        self.end_headers()
+        self.wfile.write(data or b"")
 
     def _user(self, init):
         user = verify_init_data(init)
@@ -1526,6 +1611,13 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:
                 print("health error:", repr(e))
                 return self._json(503, {"ok": False})
+        if "pic" in query:
+            try:
+                ensure_schema()
+                return self._picture(query["pic"][0])
+            except Exception as e:
+                print("PICTURE ERROR:", repr(e))
+                return self._json(500, {"error": "server"})
         init = self.headers.get("X-Telegram-Init-Data", "")
         browser = not init and self.headers.get("X-ESM-Web") is not None
         if not init and not browser:

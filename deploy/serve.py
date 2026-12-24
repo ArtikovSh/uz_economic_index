@@ -3,10 +3,12 @@
 app/api/index.py is written for Vercel: one `handler` class (BaseHTTPRequestHandler). Here the
 same class runs in a threaded HTTP server on 127.0.0.1; Caddy (deploy/Caddyfile) serves
 app/public itself and passes /api/* to this port. The systemd unit deploy/uzei-app.service
-starts it with the settings in /etc/uzei/app.env.
+starts it with the settings in /etc/uzei/app.env. Beside it one thread keeps the channels'
+pictures up to date.
 """
 import os
 import sys
+import threading
 from http.server import ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,8 +25,10 @@ class Server(ThreadingHTTPServer):
 def main():
     host = os.getenv("APP_HOST", "127.0.0.1")
     port = int(os.getenv("APP_PORT", "8000"))
+    server = Server((host, port), index.handler)
     print(f"{index.bot.BRAND}: listening on {host}:{port}", flush=True)
-    Server((host, port), index.handler).serve_forever()
+    threading.Thread(target=index.keep_pictures, daemon=True).start()
+    server.serve_forever()
 
 
 if __name__ == "__main__":

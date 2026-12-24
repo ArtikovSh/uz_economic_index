@@ -1,4 +1,4 @@
-import { api, errorText, esc, icon, openTelegram, t } from '../lib.js';
+import { api, channelPic, errorText, esc, icon, openTelegram, t } from '../lib.js';
 import { num, postTime, views } from '../fmt.js';
 import { periodPanel, sheet, text } from './components.js';
 import { aggregate, selectedChannels, selectedTopics, TONES } from './model.js';
@@ -20,11 +20,11 @@ export function posts(ctx) {
 }
 function card(ctx, p) {
   const key = p.s > 0 ? 'pos' : p.s < 0 ? 'neg' : 'neu';
-  const name = ctx.data.channels.find((c) => c.id === p.ch)?.name || p.ch;
+  const { name, pic } = ctx.data.channels.find((c) => c.id === p.ch) || { name: p.ch.replace(/^@/, '') };
   return `<article class="pcard"><div class="ptop"><span class="tone-chip ${key}">${icon(key === 'pos' ? 'trendUp' : key === 'neg' ? 'trendDown' : 'minus', 13, 2.2)}${text('ov.' + key)}</span>
     <span class="ptopic">${esc((p.ts || [p.t]).map((topic) => t('topics.' + topic)).join(' · '))}</span><span class="ptime">${esc(ctx.ui.type === 'kun' ? p.at.slice(11, 16) : postTime(p.at))}</span></div>
     ${p.head ? `<h3 class="phead">${esc(p.head)}</h3>` : ''}${p.text ? `<p class="ptext">${esc(p.text)}</p>` : ''}
-    <div class="pfoot"><b>${esc(name)}</b><span class="pviews" aria-label="${text('ps.views')}">${icon('eye', 14)}${esc(views(p.v))}</span>
+    <div class="pfoot"><span class="pch">${channelPic(pic, name)}<b>${esc(name)}</b></span><span class="pviews" aria-label="${text('ps.views')}">${icon('eye', 14)}${esc(views(p.v))}</span>
     <a class="psrc" href="${esc(p.link)}" data-link="${esc(p.link)}">${text('ps.source')}${icon('external', 14)}</a></div></article>`;
 }
 export function mountPosts(ctx) {

@@ -1,8 +1,10 @@
 // The admin's Excel file of a period: a browser saves it, in Telegram the bot sends it to the chat.
 import { api, errorText, esc, haptic, icon, inTelegram, lang, openSheet, saveFile, t, toast } from './lib.js';
 import { dayFull, monthName, num, periodLabel, range } from './fmt.js';
-import { addDays, buildModel, periodOf } from './stats.js';
+import { addDays, buildModel, dayCount, periodOf } from './stats.js';
 import { openDates } from './views/dates.js';
+
+const BASE_DAYS = 92;                                // the longest period with the full base in the file (api/_excel.py)
 
 const years = (a, b) => (a === b ? dayFull(a) : a.slice(0, 4) === b.slice(0, 4) ? `${range(a, b)} ${b.slice(0, 4)}` : `${dayFull(a)} – ${dayFull(b)}`);
 
@@ -19,14 +21,15 @@ export function openExcel(stats) {
     [monthName(+month.start.slice(5, 7) - 1), from(month.start), last],
     [t('ps.last30'), from(addDays(last, -29)), last],
   ];
-  const posts = (a, b) => model.days.reduce((n, x) => (x.d >= a && x.d <= b ? n + x.econ : n), 0);
+  const sum = (c, key) => num(model.days.reduce((n, x) => (x.d >= c.from && x.d <= c.to ? n + x[key] : n), 0));
   const label = inTelegram ? `${icon('send', 18)}${esc(t('excel.send'))}` : `${icon('download', 18, 2)}${esc(t('excel.get'))}`;
 
   return openDates((title, html, mount) => openSheet(document.body, title, html, mount), model, 'Excel', { mode: 'range', from: first, to: last }, {
     presets, single: false,
     foot: (c) => `
       <dl class="kv"><div><dt>${esc(t('excel.period'))}</dt><dd>${esc(years(c.from, c.to))}</dd></div>
-        <div><dt>${esc(t('excel.posts'))}</dt><dd>${esc(num(posts(c.from, c.to)))}</dd></div></dl>
+        <div><dt>${esc(t('excel.posts'))}</dt><dd>${esc(sum(c, 'econ'))}</dd></div>
+        <div><dt>${esc(t('excel.base'))}</dt><dd${dayCount(c.from, c.to) > BASE_DAYS ? ` class="off">${esc(t('excel.baseMax'))}` : `>${esc(sum(c, 'posts'))}`}</dd></div></dl>
       <button class="btn primary" data-apply>${label}</button>`,
     async apply(c, close, body) {
       const button = body.querySelector('[data-apply]');

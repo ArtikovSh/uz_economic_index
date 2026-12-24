@@ -1,4 +1,5 @@
-"""The Excel file an admin takes from the panel: the indices, the topics and the economic posts of a period.
+"""The Excel file an admin takes from the panel: the indices, the topics and the economic posts of a period; up to
+three months also the full base, every collected post with why it is or is not in the index.
 
 The tables and figures are those of the pipeline's own reports (report_tables.py: Google Sheets, the daily
 workbook), read from the database; only closed periods are there, so a figure never changes later. Dates and
@@ -16,43 +17,50 @@ LANGS = ("uz", "ru", "en")
 KINDS = ("kun", "hafta", "oy", "chorak", "yil")
 CELL_MAX = 32767                       # characters Excel keeps in one cell
 LINKS_MAX = 65530                      # clickable links Excel allows on one sheet; the rest stay plain text
+BASE_DAYS = 92                         # the longest period with the full base (as in js/excel.js): a year of it is a
+                                       # 55 MB file, more than a bot may send
 WORDS = {
     "uz": {
         "sheets": {"kun": "Kunlik", "hafta": "Haftalik", "oy": "Oylik", "chorak": "Choraklik", "yil": "Yillik",
-                   "topics": "Mavzular", "posts": "Xabarlar"},
+                   "topics": "Mavzular", "posts": "Xabarlar", "base": "Butun baza"},
         "date": "Sana", "weekday": "Hafta kuni", "period": "Davr", "start": "Boshlanish", "end": "Tugash",
         "days": "Kunlar", "days_all": "Kunlar (jami)", "all": "Jami xabarlar", "nonad": "Reklama emas",
         "econ": "Iqtisodiy", "pos": "Ijobiy", "neu": "Neytral", "neg": "Salbiy", "eai": "EAI, %", "esi": "ESI",
         "d_eai": "EAI farqi", "d_esi": "ESI farqi", "channels": "Kanallar", "topic": "Mavzu", "n": "Xabarlar",
         "t_esi": "Mavzu ESI", "share": "ESI’ga hissa", "time": "Vaqt", "channel": "Kanal", "head": "Sarlavha",
         "text": "Matn", "tone": "Ohang", "views": "Ko‘rishlar", "forwards": "Forwardlar", "link": "Havola",
+        "counted": "Indeksda", "why": "Sabab", "yes": "ha", "no": "yo‘q", "ad": "reklama", "digest": "dayjest",
+        "foreign": "xorijiy", "other": "iqtisodiy emas", "no_topic": "Iqtisodiy emas",
         "week": "{n}-hafta ({a}–{b})", "quarter": "{q} chorak {y}",
         "months": ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr",
                    "Noyabr", "Dekabr"],
     },
     "ru": {
         "sheets": {"kun": "По дням", "hafta": "По неделям", "oy": "По месяцам", "chorak": "По кварталам",
-                   "yil": "По годам", "topics": "Темы", "posts": "Новости"},
+                   "yil": "По годам", "topics": "Темы", "posts": "Новости", "base": "Вся база"},
         "date": "Дата", "weekday": "День недели", "period": "Период", "start": "Начало", "end": "Конец",
         "days": "Дней", "days_all": "Дней всего", "all": "Всего новостей", "nonad": "Без рекламы",
         "econ": "Экономические", "pos": "Позитив", "neu": "Нейтрально", "neg": "Негатив", "eai": "EAI, %",
         "esi": "ESI", "d_eai": "Изменение EAI", "d_esi": "Изменение ESI", "channels": "Каналы", "topic": "Тема",
         "n": "Новости", "t_esi": "ESI темы", "share": "Вклад в ESI", "time": "Время", "channel": "Канал",
         "head": "Заголовок", "text": "Текст", "tone": "Тональность", "views": "Просмотры", "forwards": "Пересылки",
-        "link": "Ссылка", "week": "{n}-я неделя ({a}–{b})", "quarter": "{q} квартал {y}",
+        "link": "Ссылка", "counted": "В индексе", "why": "Причина", "yes": "да", "no": "нет", "ad": "реклама",
+        "digest": "дайджест", "foreign": "зарубежная", "other": "не экономическая", "no_topic": "Не экономика",
+        "week": "{n}-я неделя ({a}–{b})", "quarter": "{q} квартал {y}",
         "months": ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь",
                    "Ноябрь", "Декабрь"],
     },
     "en": {
         "sheets": {"kun": "Daily", "hafta": "Weekly", "oy": "Monthly", "chorak": "Quarterly", "yil": "Yearly",
-                   "topics": "Topics", "posts": "News"},
+                   "topics": "Topics", "posts": "News", "base": "Full base"},
         "date": "Date", "weekday": "Weekday", "period": "Period", "start": "Start", "end": "End", "days": "Days",
         "days_all": "Days in period", "all": "All posts", "nonad": "Non-ad", "econ": "Economic", "pos": "Positive",
         "neu": "Neutral", "neg": "Negative", "eai": "EAI, %", "esi": "ESI", "d_eai": "EAI change",
         "d_esi": "ESI change", "channels": "Channels", "topic": "Topic", "n": "Posts", "t_esi": "Topic ESI",
         "share": "Share of ESI", "time": "Time", "channel": "Channel", "head": "Headline", "text": "Text",
-        "tone": "Tone", "views": "Views", "forwards": "Forwards", "link": "Link", "week": "Week {n} ({a}–{b})",
-        "quarter": "{q} quarter {y}",
+        "tone": "Tone", "views": "Views", "forwards": "Forwards", "link": "Link", "counted": "In the index",
+        "why": "Reason", "yes": "yes", "no": "no", "ad": "ad", "digest": "digest", "foreign": "foreign",
+        "other": "not economic", "no_topic": "Not economic", "week": "Week {n} ({a}–{b})", "quarter": "{q} quarter {y}",
         "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                    "October", "November", "December"],
     },
@@ -65,13 +73,14 @@ COLS = {
     "d_eai": ("change", 9), "d_esi": ("change", 9), "channels": ("int", 9), "topic": ("text", 22), "n": ("int", 9),
     "t_esi": ("balance", 9), "share": ("balance", 9), "time": ("time", 8), "channel": ("text", 30),
     "head": ("long", 52), "text": ("long", 80), "tone": ("text", 13), "views": ("int", 13), "forwards": ("int", 11),
-    "link": ("link", 42),
+    "link": ("link", 42), "counted": ("text", 10), "why": ("text", 17),
 }
 COUNTS = ("all", "nonad", "econ", "pos", "neu", "neg")
 DAY_COLS = ("date", "weekday", *COUNTS, "eai", "esi", "channels")
 PERIOD_COLS = ("period", "start", "end", "days", "days_all", *COUNTS, "eai", "esi", "d_eai", "d_esi")
 TOPIC_COLS = ("date", "topic", "n", "pos", "neu", "neg", "t_esi", "share")
 POST_COLS = ("date", "time", "channel", "head", "text", "topic", "tone", "views", "forwards", "link")
+BASE_COLS = (*POST_COLS[:7], "counted", "why", *POST_COLS[7:])
 ROMAN = ("I", "II", "III", "IV")
 
 
@@ -157,7 +166,8 @@ def _formats(book):
 
 
 def build(db_url, lo, hi, lang, sql, parts, link):
-    """(the .xlsx file, how many posts are in it) for the days lo..hi; None when no final day is among them.
+    """(the .xlsx file, how many economic posts are in it, how many posts its full base has or None) for the days
+    lo..hi; None when no final day is among them.
 
     `sql`: the pieces every count shares (index.LEADER_SQL); `parts(raw, headline)`: a post's headline and whole
     text; `link(channel, id)`: its address. Everything is read in one transaction on its own connection: a sync
@@ -214,19 +224,32 @@ def build(db_url, lo, hi, lang, sql, parts, link):
                        100 * share / of_day[d][1]])
         sheet.close()
 
+        # the posts, read once: the economic ones and, on its own sheet, the full base
         tones = {1: w["pos"].lower(), 0: w["neu"].lower(), -1: w["neg"].lower()}
+        names = {"non_economic": w["no_topic"]}
+        whole = (hi - lo).days < BASE_DAYS
         sheet = _Sheet(book, f, w["sheets"]["posts"], POST_COLS, w, height=30)      # two lines of a post in sight
+        base = _Sheet(book, f, w["sheets"]["base"], BASE_COLS, w, height=30) if whole else None
         with db.cursor(name="excel") as cur:
             cur.itersize = 2000
             cur.execute(f"""select (date_utc at time zone 'UTC') + interval '5 hours', channel, message_id, headline,
                                    raw_text, {sql['TOPICS_OF']}, views, forwards,
-                                   case when {sql['POS']} then 1 when {sql['NEG']} then -1 else 0 end
-                            from posts where {sql['COUNTED']} and {chosen}
+                                   case when {sql['POS']} then 1 when {sql['NEG']} then -1 else 0 end,
+                                   case when {sql['COUNTED']} then null when is_ad then 'ad' when is_digest then 'digest'
+                                        when is_foreign then 'foreign' else 'other' end
+                            from posts where {chosen}{'' if whole else ' and ' + sql['COUNTED']}
                             order by date_utc, channel, message_id""", (lo, hi))
-            for at, channel, mid, headline, raw, ts, views, forwards, tone in cur:
+            for at, channel, mid, headline, raw, ts, views, forwards, tone, why in cur:
                 head, text = parts(raw, headline)
-                sheet.add([at.date(), at.time(), channel, head, text, ", ".join(bot.topic_name(lang, t) for t in ts),
-                           tones[tone], views, forwards, link(channel, mid)])
+                row = [at.date(), at.time(), channel, head, text,
+                       ", ".join(names.get(t) or bot.topic_name(lang, t) for t in ts)]
+                rest = [views, forwards, link(channel, mid)]
+                if not why:
+                    sheet.add([*row, tones[tone], *rest])
+                if whole:
+                    base.add([*row, None if why else tones[tone], w["no" if why else "yes"], why and w[why], *rest])
         sheet.close()
+        if whole:
+            base.close()
         book.close()
-    return out.getvalue(), sheet.r
+    return out.getvalue(), sheet.r, base.r if whole else None

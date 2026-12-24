@@ -188,6 +188,9 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .user + .user { border-top: 1px solid var(--line); }
 .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--surface2); color: var(--ink2); font-size: 12.5px; font-weight: 600;
   display: flex; align-items: center; justify-content: center; }
+/* a channel's picture lies over its first letter; the letter's circle is left as a thin edge around it */
+.avatar.chan { position: relative; flex: none; }
+.avatar.chan img { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); border-radius: 50%; object-fit: cover; }
 .user .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .user .line1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .user .line1 .mono { font-size: 13.5px; }
@@ -225,6 +228,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .kv div + div { border-top: 1px solid var(--line); }
 .kv dt { font-size: 13px; color: var(--muted); }
 .kv dd { margin: 0; font-size: 13.5px; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.kv dd.off { color: var(--muted); font-weight: 400; }
 .menu-card { padding: 4px 14px; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .btn.primary.danger { background: var(--negFill); }
@@ -435,10 +439,12 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ptext { margin: -4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; display: -webkit-box;
   -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.pfoot { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
-.pfoot b { font-weight: 600; color: var(--ink); }
-.pviews { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.psrc { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; text-decoration: none; }
+.pfoot { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+.pfoot b { font-weight: 600; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pch .avatar { width: 22px; height: 22px; margin-block: -2px; font-size: 10.5px; }     /* the line stays as low as its text */
+.pviews { flex: none; display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.psrc { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; text-decoration: none; }
 
 /* channel filter: one row in the filters, a searchable list inside the same sheet */
 .pick-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 10px 10px 12px; border: 1px solid var(--field);
@@ -550,8 +556,6 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .plist > .btn, .plist > .empty-state, .plist > .form-error { grid-column: 1 / -1; }
   .pcard { min-width: 0; }
-  .pfoot { flex-wrap: wrap; gap: 8px; }
-  .pfoot b { overflow-wrap: anywhere; }
   .sheet-wrap { justify-content: center; align-items: center; padding: 24px; }
   /* the scrollbar's own strip is dimmed with the rest of the page */
   html:has(.sheet-wrap, .leader-overlay) { background: var(--bgDim); }
@@ -631,8 +635,9 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .filters-panel .input-wrap input { min-width: 0; padding-right: 36px; font-size: 14px; }
   .filters-panel [data-cp-search-clear] { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
   .filters-panel input::-webkit-search-cancel-button { -webkit-appearance: none; }
-  .filters-panel .cp-row { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; }
-  .filters-panel .cp-row .avatar, .filters-panel .cp-row small { display: none; }
+  .filters-panel .cp-row { grid-template-columns: 18px 24px minmax(0, 1fr) auto; gap: 10px; padding: 6px 0; }
+  .filters-panel .cp-row .avatar { width: 24px; height: 24px; font-size: 11px; }
+  .filters-panel .cp-row small { display: none; }
   .filters-panel .cp-row b { font-size: 13.5px; }
   .filters-panel .cp-row .ck { order: -1; width: 18px; height: 18px; border-radius: 5px; }
   .app-shell > .admin { max-width: 1280px; padding: 24px 32px 40px; }
@@ -799,6 +804,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .leader-picker-meta .link { text-align: right; }
 .leader-channel { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 64px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; }
 .leader-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--primarySoft); color: var(--primary); font-size: 13px; font-weight: 600; }
+.leader-channel .avatar { width: 36px; height: 36px; }
 .leader-channel-name { flex: 1; min-width: 0; }
 .leader-channel-name b { font-size: 14px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .leader-channel-name small { display: block; overflow-wrap: anywhere; }
@@ -823,8 +829,6 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .leader-post-list { display: grid; gap: 12px; padding-top: 12px; min-width: 0; align-content: start; }
 .leader-post-list .boot { min-height: 120px; }
 .leader-post-list .pcard { margin: 0; min-width: 0; }
-.leader-post-list .pfoot b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.leader-post-list .pviews, .leader-post-list .psrc { flex: none; }
 .leader-empty { text-align: center; color: var(--muted); margin: 24px 0; }
 .leader-news-aside { display: none; }
 .leader-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center; }

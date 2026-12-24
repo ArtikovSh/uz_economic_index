@@ -5,6 +5,7 @@ next daily collection and finished days never change.
 
 All functions take `q(sql, params=(), one=False)`, the app's query helper.
 """
+import hashlib
 import re
 
 SCHEMA = """
@@ -17,6 +18,9 @@ create table if not exists channels (
     added_by    bigint,
     changed_at  timestamptz
 );
+alter table channels add column if not exists photo bytea;        -- its picture, a small JPEG
+alter table channels add column if not exists photo_key text;     -- the app asks for the picture by this
+alter table channels add column if not exists photo_uid text;     -- Telegram's own id of it: a new picture has a new one
 alter table channels enable row level security;
 """
 # the channels the index started with (config.CHANNELS in the pipeline)
@@ -74,7 +78,7 @@ def _names(rows):
 
 
 def listing(q):
-    rows = q("""select handle, title, name, active, added_at, changed_at from channels
+    rows = q("""select handle, title, name, active, added_at, changed_at, photo_key pic from channels
                 order by active desc, added_at, handle""") or []
     names = _names(rows)
     for r in rows:
@@ -88,6 +92,24 @@ def titles(q):
     return {**NAMES, **_names([r for r in rows if r["name"] or r["title"]])}
 
 
+def pictures(q):
+    """handle -> the key of its picture; a channel without one is not there (the app shows its first letter)."""
+    return {r["handle"]: r["photo_key"]
+            for r in q("select handle, photo_key from channels where photo_key is not null") or []}
+
+
+def picture(q, key):
+    row = q("select photo from channels where photo_key=%s limit 1", (key,), one=True)
+    return bytes(row["photo"]) if row else None
+
+
+def set_picture(q, handle, uid, jpeg):
+    """`jpeg` None: the channel has no picture now. The key is the picture's own hash, so its address can be kept
+    for good and cannot be guessed."""
+    key = hashlib.sha256(jpeg).hexdigest()[:32] if jpeg else None
+    q("update channels set photo=%s, photo_key=%s, photo_uid=%s where handle=%s", (jpeg, key, uid, handle))
+
+
 def rename(q, handle, name):
     """The admin's short name for a channel; an empty one goes back to the cleaned title."""
     name = " ".join(str(name or "").split())[:28] or None
@@ -96,7 +118,7 @@ def rename(q, handle, name):
 
 
 def add(q, admin_tg, raw, lookup):
-    """Add (or switch back on) a public channel; `lookup(handle)` asks Telegram for its title."""
+    """Add (or switch back on) a public channel; `lookup(handle)` asks Telegram for its title and picture."""
     handle = normalize(raw)
     if not handle:
         return {"ok": False, "error": "bad_handle"}
@@ -109,7 +131,7 @@ def add(q, admin_tg, raw, lookup):
     q("""insert into channels (handle, title, added_by) values (%s, %s, %s)
          on conflict (handle) do update set active=true, title=excluded.title, changed_at=now()""",
       (handle, info["title"], admin_tg))
-    return {"ok": True, "channel": {"handle": handle, "title": info["title"]}}
+    return {"ok": True, "channel": {"handle": handle, "title": info["title"]}, "info": info}
 
 
 def remove(q, handle):

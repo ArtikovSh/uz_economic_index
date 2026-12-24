@@ -164,10 +164,16 @@ chiqmaydi.
 - **Kanallar:** admin paneli → *Kanallar*. Ochiq kanal `@nom` yoki `t.me/nom` ko'rinishida
   qo'shiladi (bot Telegram'dan tekshiradi) yoki to'xtatiladi. O'zgarish keyingi kunlik
   yig'imdan kuchga kiradi; yakunlangan kunlar o'zgarmaydi. Kamida bitta kanal faol qoladi.
+  Kanalning rasmini bot Telegram'dan oladi: kanal qo'shilganda, server ishga tushganda va keyin har kuni
+  bir marta (`keep_pictures`, `app/api/index.py`); rasm `channels` jadvalida saqlanadi. Rasmi yo'q kanal
+  o'rnida nomining bosh harfi turadi. Natijasi server log'ida (`CHANNEL PICTURES ...` qatori).
 - **Excel** (admin panelining yuqorisidagi *Excel* tugmasi, `app/api/_excel.py`): davr tanlanadi va bitta
   fayl olinadi. Brauzerda fayl kompyuterga yuklanadi, Telegram ichida uni bot yuboradi. Faylda kunlik,
   haftalik, oylik, choraklik va yillik indekslar, mavzular va o'sha davrning iqtisodiy xabarlari bor;
   sanoq qoidalari quvurning o'z hisobotlaridagidek (`report_tables.py`), faqat yakunlangan kunlar kiradi.
+  Davr 3 oygacha (92 kun) bo'lsa, *Butun baza* varag'i ham qo'shiladi: yig'ilgan hamma xabar, reklama va
+  iqtisodiy bo'lmaganlari ham, har birida indeksga kirgani yoki kirmaganining sababi bilan (Google Sheets'dagi
+  "Xabarlar" kabi). Bir yillik butun baza 55 MB chiqadi, bot esa 50 MB dan katta fayl yubora olmaydi.
   Bir vaqtda bitta fayl tuziladi; qancha vaqt olgani server log'ida (`EXCEL ...` qatori).
 - **Himoya:** bitta Telegram hisobidan 5 ta xato parol — 15 daqiqa blok; bitta loginga
   10 ta xato — 30 daqiqa blok. Parol log'ga yozilmaydi.

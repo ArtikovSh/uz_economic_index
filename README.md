@@ -64,7 +64,7 @@ oy, chorak va yil uchun formula bir xil.
   xabarlarda to'liq matn va model ham bor. Har run'ning **Actions artifact**'ida (90 kun saqlanadi);
   repo'ga yozilmaydi
 - Tanlangan davrning Excel fayli — ilovadagi admin panelidan, *Excel* tugmasi bilan (indekslar, mavzular va
-  o'sha davrning iqtisodiy xabarlari)
+  o'sha davrning iqtisodiy xabarlari; davr 3 oygacha bo'lsa, alohida varaqda butun baza ham)
 
 ## GitHub sozlamalari
 

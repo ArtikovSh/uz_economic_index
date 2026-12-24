@@ -2,9 +2,10 @@
 bot sends it to the chat."""
 import io
 import json
+import re
 import urllib.error
 import urllib.request
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from pathlib import Path
 
 import openpyxl
@@ -28,6 +29,7 @@ POSTS = [  # channel, id, UTC time, topics, sentiment, economic, ad, foreign, di
     ("@daryo", 6, "2026-05-01 10:00+00", ["trade"], .9, True, False, False, True, "Dayjest", "Dayjest matni"),
     ("@daryo", 7, "2026-05-02 10:00+00", ["fiscal"], -.6, True, False, False, False, "Soliq", "Soliq\n" + "x" * 40000),
     ("@daryo", 8, "2026-05-04 10:00+00", ["trade"], .9, True, False, False, False, "Ochiq kun", "Kun hali yakunlanmagan"),
+    ("@spotuz", 9, "2026-05-01 11:00+00", ["non_economic"], .9, False, False, False, False, "Ob-havo", "Ob-havo\nIssiq"),
 ]
 PERIODS = [  # type, name, start, end, days, expected, posts, nonad, econ, pos, neu, neg, eai, esi
     ("kun", "2026-04-22", "2026-04-22", "2026-04-22", 1, 1, 10, 8, 2, 1, 0, 1, 25.0, 0.0),
@@ -81,7 +83,7 @@ def download(server, cookie, body):
 # ------------------------------------------------------------- the file ----
 def test_the_tables_hold_the_published_figures():
     t, _ = book(made()["file"])
-    assert list(t) == ["Kunlik", "Haftalik", "Oylik", "Mavzular", "Xabarlar"]     # no closed quarter: no empty sheet
+    assert list(t) == ["Kunlik", "Haftalik", "Oylik", "Mavzular", "Xabarlar", "Butun baza"]    # no closed quarter: no sheet
     assert t["Kunlik"][0] == ["Sana", "Hafta kuni", "Jami xabarlar", "Reklama emas", "Iqtisodiy", "Ijobiy", "Neytral",
                               "Salbiy", "EAI, %", "ESI", "Kanallar"]
     assert t["Kunlik"][1:] == [[datetime(2026, 4, 22), "chorshanba", 10, 8, 2, 1, 0, 1, 25, 0, 0],
@@ -101,7 +103,7 @@ def test_the_tables_hold_the_published_figures():
 def test_the_posts_are_the_counted_ones_of_closed_days_in_plain_words():
     r = made()
     t, wb = book(r["file"])
-    assert r["caption"] == "<b>20-aprel – 3-may 2026</b>\nIqtisodiy xabarlar: 4"
+    assert r["caption"] == "<b>20-aprel – 3-may 2026</b>\nIqtisodiy xabarlar: 4\nButun baza: 8"
     assert t["Xabarlar"][0] == ["Sana", "Vaqt", "Kanal", "Sarlavha", "Matn", "Mavzu", "Ohang", "Ko‘rishlar", "Forwardlar", "Havola"]
     rows = t["Xabarlar"][1:]
     assert [r[-1].rsplit("/", 1)[1] for r in rows] == ["1", "2", "3", "7"]    # no ad, foreign news, digest or open day
@@ -116,9 +118,33 @@ def test_the_posts_are_the_counted_ones_of_closed_days_in_plain_words():
     assert ws.freeze_panes == "A2" and ws.auto_filter.ref == "A1:J5"
 
 
+def test_the_full_base_has_every_post_and_why_it_is_not_counted():
+    """As in the Google Sheet: ads, digests, foreign and other posts too; the economic ones keep their own sheet."""
+    t, _ = book(made()["file"])
+    head, *rows = t["Butun baza"]
+    assert head == ["Sana", "Vaqt", "Kanal", "Sarlavha", "Matn", "Mavzu", "Ohang", "Indeksda", "Sabab", "Ko‘rishlar",
+                    "Forwardlar", "Havola"]
+    assert {r[-1].rsplit("/", 1)[1]: r[6:9] for r in rows} == {
+        "1": ["ijobiy", "ha", None], "2": ["salbiy", "ha", None], "3": ["neytral", "ha", None], "7": ["salbiy", "ha", None],
+        "4": [None, "yo‘q", "reklama"], "5": [None, "yo‘q", "xorijiy"], "6": [None, "yo‘q", "dayjest"],
+        "9": [None, "yo‘q", "iqtisodiy emas"]}                                        # and nothing of a day still open
+    assert rows[0][:7] + rows[0][9:] == t["Xabarlar"][1]                              # the same post, the same words
+    assert [r for r in rows if r[-1].endswith("/9")][0][3:6] == ["Ob-havo", "Issiq", "Iqtisodiy emas"]
+    assert [r[:2] for r in rows] == sorted(r[:2] for r in rows)
+
+
+def test_the_full_base_comes_with_periods_up_to_three_months():
+    first = datetime(2026, 4, 22)
+    for days, there in ((excel.BASE_DAYS, True), (excel.BASE_DAYS + 1, False)):
+        r = made(**{"from": f"{first:%Y-%m-%d}", "to": f"{first + timedelta(days=days - 1):%Y-%m-%d}"})
+        assert ("Butun baza" in book(r["file"])[0]) == there == ("Butun baza" in r["caption"])
+    script = (Path(REPO_API).parents[1] / "app/public/js/excel.js").read_text(encoding="utf-8")
+    assert int(re.search(r"BASE_DAYS = (\d+);", script)[1]) == excel.BASE_DAYS        # what the window tells is so
+
+
 def test_a_period_is_there_only_when_all_its_days_were_chosen():
     t, _ = book(made(**{"from": "2026-05-02", "to": "2026-05-02"})["file"])
-    assert list(t) == ["Kunlik", "Mavzular", "Xabarlar"] and len(t["Kunlik"]) == 2
+    assert list(t) == ["Kunlik", "Mavzular", "Xabarlar", "Butun baza"] and len(t["Kunlik"]) == 2
     t, _ = book(made(**{"from": "2026-05-03", "to": "2026-04-27"})["file"])     # the ends may come in any order
     assert [r[0] for r in t["Haftalik"][1:]] == ["18-hafta (27.04–03.05.2026)"] and t["Haftalik"][1][-2:] == [41.7, -25]
     assert "Oylik" not in t
@@ -136,15 +162,16 @@ def test_links_beyond_what_excel_allows_stay_as_text(monkeypatch):
 def test_three_languages():
     keys = {lang: (set(w), set(w["sheets"]), len(w["months"])) for lang, w in excel.WORDS.items()}
     assert set(keys) == set(excel.LANGS) and keys["uz"] == keys["ru"] == keys["en"]
-    tables = (excel.DAY_COLS, excel.PERIOD_COLS, excel.TOPIC_COLS, excel.POST_COLS)
+    tables = (excel.DAY_COLS, excel.PERIOD_COLS, excel.TOPIC_COLS, excel.BASE_COLS)
     assert all(c in excel.WORDS["uz"] and c in excel.COLS for cols in tables for c in cols)
     ru, _ = book(made(lang="ru")["file"])
-    assert list(ru) == ["По дням", "По неделям", "По месяцам", "Темы", "Новости"]
+    assert list(ru) == ["По дням", "По неделям", "По месяцам", "Темы", "Новости", "Вся база"]
     assert ru["По дням"][2][1] == "пятница" and ru["По месяцам"][1][0] == "Апрель 2026"
     assert ru["По неделям"][2][0] == "18-я неделя (27.04–03.05.2026)"
     assert ru["Новости"][1][5:7] == ["Центральный банк, Внешняя торговля", "позитив"]
+    assert ru["Вся база"][-2][5:9] == ["Не экономика", None, "нет", "не экономическая"]
     en, _ = book(made(lang="en")["file"])
-    assert list(en) == ["Daily", "Weekly", "Monthly", "Topics", "News"]
+    assert list(en) == ["Daily", "Weekly", "Monthly", "Topics", "News", "Full base"]
     assert en["Weekly"][2][0] == "Week 18 (27.04–03.05.2026)"
     assert list(book(made(lang="xx")["file"])[0])[0] == "Kunlik"
 
@@ -165,7 +192,7 @@ def test_in_telegram_the_bot_sends_it(server, monkeypatch):
     (method, params, files), = asked
     name, data, kind = files["document"]
     assert method == "sendDocument" and params["chat_id"] == OWNER
-    assert params["caption"] == "<b>20 апреля – 3 мая 2026</b>\nЭкономические новости: 4"
+    assert params["caption"] == "<b>20 апреля – 3 мая 2026</b>\nЭкономические новости: 4\nВся база: 8"
     assert name == "Sentiment_Monitor_2026-04-20_2026-05-03.xlsx" and kind == index.EXCEL_TYPE and "Новости" in book(data)[0]
     monkeypatch.setattr(index, "BOT_FILE_MAX", 100)               # Telegram takes no larger file from a bot
     assert call(server, U(OWNER), "excel", ALL) == (413, {"ok": False, "error": "excel_big"}) and len(asked) == 1

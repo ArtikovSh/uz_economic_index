@@ -88,7 +88,7 @@ def leader_stats(q, selected, sql):
     if not valid_list(selected, available):
         return {"ok": False, "error": "bad_input"}
     chosen = selected or available
-    names = channels.titles(q)
+    names, pics = channels.titles(q), channels.pictures(q)
     try:
         days = q("select start_date d from indices where period_type='kun' order by start_date") or []
         all_channels = q(f"""select {DAY} d, channel, count(*) n from posts where {DAY} in {FINAL_DAYS}
@@ -132,7 +132,7 @@ def leader_stats(q, selected, sql):
     return {"ok": True, "days": rows,
             "topics": [[day_index[r["d"]], r["topic"], r["p"], r["u"], r["g"]] for r in tones],
             "groups": [[day_index[r["d"]], r["ts"], r["p"], r["u"], r["g"]] for r in groups],
-            "channels": [{"id": c, "name": names.get(c, c.lstrip("@"))} for c in order],
+            "channels": [{"id": c, "name": names.get(c, c.lstrip("@")), "pic": pics.get(c)} for c in order],
             # Daily distinct counts cannot be summed to obtain weekly/monthly distinct channels.
             "channel_days": channel_days}
 
