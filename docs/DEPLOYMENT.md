@@ -167,12 +167,27 @@ chiqmaydi.
 - **Himoya:** bitta Telegram hisobidan 5 ta xato parol — 15 daqiqa blok; bitta loginga
   10 ta xato — 30 daqiqa blok. Parol log'ga yozilmaydi.
 
-**Brauzerdan kirish** (`app/api/_web.py`; hozir **o'chiq**, o'z serverda `WEB_LOGIN=on` bo'lsa
-yoqiladi): sahifa QR kod, tugma va ikki xonali raqam ko'rsatadi. Odam kodni telefonida ochib *START* ni
-bosadi, bot uchta raqamdan qaysi biri saytda turganini so'raydi, to'g'risi bosilsa sahifa o'zi
-ochiladi. Kod 3 daqiqa ishlaydi. Raqam shuning uchun kerakki, begona yuborgan havolani bosgan odam uni o'z
-hisobiga kiritib yubormasin. Seans 30 kungacha, 7 kun ishlatilmasa yopiladi; botdagi *Brauzerdan
-chiqish* hammasini birdan yopadi. Bloklash, muddat va rol Mini App'dagidek har so'rovda tekshiriladi.
+**Veb versiya** — xuddi shu ilova oddiy brauzerda, o'z serverimiz manzilida (`https://esm.pul-kredit.uz`).
+Repo o'zgaruvchisi `WEB_LOGIN` = `on` bo'lsa ishlaydi (GitHub → *Settings → Secrets and variables →
+Actions → Variables*); o'zgaruvchini o'zgartirgach `server` workflow'ini bir marta yurgizing. O'chiq
+paytda sayt faqat «Ilovani Telegram ichida oching» deydi, Mini App esa o'zgarishsiz ishlayveradi.
+
+- **Kirish** (`app/api/_web.py`): sahifa QR kod, tugma va ikki xonali raqam ko'rsatadi. Odam kodni
+  telefonida ochib *START* ni bosadi, bot uchta raqamdan qaysi biri saytda turganini so'raydi, to'g'risi
+  bosilsa sahifa o'zi ochiladi. Kod 3 daqiqa ishlaydi. Raqam shuning uchun kerakki, begona yuborgan
+  havolani bosgan odam uni o'z hisobiga kiritib yubormasin. Seans 30 kungacha, 7 kun ishlatilmasa yopiladi;
+  botdagi *Brauzerdan chiqish* hammasini birdan yopadi. Bloklash, muddat va rol Mini App'dagidek har
+  so'rovda tekshiriladi.
+- **Manzillar** (`app/public/js/route.js`): har bir sahifa, davr va filtrning o'z manzili bor, masalan
+  `#/home?period=oy&at=2026-11`, `#/posts?day=2026-12-10&tone=neg`, `#/admin/requests`. Uni saqlab qo'yish
+  yoki hamkasbga yuborish mumkin; «Orqaga», «Oldinga» va yangilash odatdagi saytdagidek ishlaydi. Eng
+  yangi davr manzilga yozilmaydi: saqlangan manzil doim oxirgi kunni ochadi.
+- **Ko'rinish** (`app/public/css/app.css`): 600 pikseldan tor oynada telefondagidek, undan kengida
+  bo'limlar chapda, 1200 pikseldan boshlab to'liq yon menyu. Qorong'i yoki yorug' rejim kompyuter
+  sozlamasiga ergashadi.
+- **Tashqi saytlar yo'q:** shriftlar ham o'z serverimizda (`app/public/fonts`), `telegram.org` faqat
+  Telegram ichida so'raladi. Yangi JS fayl qo'shilsa, `index.html` dagi `modulepreload` ro'yxatiga ham
+  yoziladi (`tests/api/test_public.py` tekshiradi).
 
 | Rol | Imkoniyat |
 |-----|-----------|

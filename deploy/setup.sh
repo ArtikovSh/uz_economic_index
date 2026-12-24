@@ -11,6 +11,7 @@
 # The pipeline runs here too (deploy/job.py, started by deploy/job_start.sh): its own Python
 # environment, the archive in /var/lib/uzei/work and the daily collection timer (on only when
 # DAILY=on, the repository variable DAILY_COLLECTION).
+# WEB_LOGIN=on (the repository variable of the same name) also lets people in from a plain browser.
 set -euo pipefail
 
 DOMAIN=${DOMAIN:?DOMAIN is required}
@@ -113,6 +114,7 @@ printf "alter role uzei password '%s';\n" "$(cat /etc/uzei/db_password)" | sudo 
   cat /etc/uzei/secrets.env /etc/uzei/generated.env
   echo "DATABASE_URL=postgresql:///uzei?host=/var/run/postgresql"
   echo "WEBAPP_URL=https://$DOMAIN/"
+  if [ "${WEB_LOGIN:-}" = on ]; then echo "WEB_LOGIN=on"; else echo "WEB_LOGIN=off"; fi
 } > /etc/uzei/app.env.new
 chown root:uzei /etc/uzei/app.env.new && chmod 640 /etc/uzei/app.env.new
 mv /etc/uzei/app.env.new /etc/uzei/app.env
@@ -181,6 +183,11 @@ if [ "${DAILY:-}" = on ]; then
 else
   systemctl disable --now uzei-daily.timer >/dev/null 2>&1 || true
   note "Daily collection is off (repository variable DAILY_COLLECTION is not 'on')"
+fi
+if [ "${WEB_LOGIN:-}" = on ]; then
+  note "Signing in from a browser is on (https://$DOMAIN)"
+else
+  note "Signing in from a browser is off (repository variable WEB_LOGIN is not 'on')"
 fi
 
 # Caddy runs as the user "caddy" and must be able to write its access log. The check runs as

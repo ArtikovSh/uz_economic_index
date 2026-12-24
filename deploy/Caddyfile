@@ -9,10 +9,14 @@ __DOMAIN__ {
 		reverse_proxy 127.0.0.1:8000
 	}
 
-	# The Mini App itself; "no-cache" makes Telegram's web view check for a new version
+	# The app itself; "no-cache" makes browsers and Telegram's web view check for a new version.
+	# The fonts stay the same under their names, so they are asked for only once.
 	handle {
 		root * /opt/uzei/current/app/public
-		header Cache-Control "no-cache"
+		@fonts path /fonts/*.woff2
+		@rest not path /fonts/*.woff2
+		header @fonts Cache-Control "public, max-age=31536000, immutable"
+		header @rest Cache-Control "no-cache"
 		file_server
 	}
 

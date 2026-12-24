@@ -325,6 +325,15 @@ def test_other_sites_and_disabled_server_are_refused(server, monkeypatch):
     assert "endi ishlamaydi" in scan(210, r["link"])
 
 
+def test_the_app_names_the_site_only_while_browsers_are_let_in(server, monkeypatch):
+    person(server)
+    cookie = sign_in(server, 210)
+    assert call(server, U(210))[1]["web"] == wcall(server, cookie=cookie)[1]["web"] == "uzei.example.app"
+    assert "web" not in call(server, U(299))[1]                       # nobody who is not in yet
+    monkeypatch.setattr(index, "WEB_LOGIN", False)
+    assert call(server, U(210))[1]["web"] is None
+
+
 def test_one_address_cannot_open_requests_without_end(server):
     for _ in range(index.web.REQUESTS_MAX):
         begin(server, ip="203.0.113.7")

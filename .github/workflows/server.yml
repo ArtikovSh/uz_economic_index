@@ -7,7 +7,8 @@ name: server
 # (deploy/cutover.sh): Telegram's webhook and the menu button. Without "cutover" it never touches Telegram.
 # It also installs the pipeline (deploy/job.py, run by history / uz-economic-index / check),
 # sends its secrets, puts the archive on the server the first time, and turns the daily
-# collection timer on or off after the variable DAILY_COLLECTION.
+# collection timer on or off after the variable DAILY_COLLECTION, and signing in from a plain
+# browser after the variable WEB_LOGIN.
 #
 # Secrets: SERVER_HOST (the server's IP), SERVER_SSH_KEY (private key whose public half is
 # deploy/authorized_keys, put on the server once through the provider's console).
@@ -135,7 +136,8 @@ jobs:
       - name: Install or update
         env:
           DAILY: ${{ vars.DAILY_COLLECTION == 'on' && 'on' || 'off' }}
-        run: ssh root@"$HOST" "DOMAIN=$DOMAIN ALIASES=$ALIASES REL=$REL DAILY=$DAILY bash /opt/uzei/releases/$REL/deploy/setup.sh"
+          WEB_LOGIN: ${{ vars.WEB_LOGIN == 'on' && 'on' || 'off' }}
+        run: ssh root@"$HOST" "DOMAIN=$DOMAIN ALIASES=$ALIASES REL=$REL DAILY=$DAILY WEB_LOGIN=$WEB_LOGIN bash /opt/uzei/releases/$REL/deploy/setup.sh"
 
       # The archive (data/) lives on the server from now on; the repository only gets copies
       # (data-mirror.yml). It is sent once, when the server has none, and never written over.
