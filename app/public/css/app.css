@@ -867,7 +867,8 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .leader-home { grid-template-rows: none; }.leader-mood { grid-row: auto; }.leader-coverage { grid-column: auto; }
 }
 @media (min-width:1024px) {
-  .leader-content { max-width: 1200px; }.leader-home { grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); }
+  .leader-shell { --leader-gutter: 32px; }
+  .leader-content { max-width: 1280px; }.leader-home { grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); }
   .leader-date b { font-size: 14px; }.leader-home .leader-mood { padding-top: 20px; padding-bottom: 20px; }
   .leader-topic-rows { grid-template-columns: repeat(auto-fit,minmax(320px,1fr)); }
   .leader-news { grid-template-columns: minmax(0,1fr) 320px; gap: 20px; align-items: start; }
