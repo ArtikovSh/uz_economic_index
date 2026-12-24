@@ -1,6 +1,7 @@
 // Admin panel: users (an account page per user; a new one by hand gets a login and a password), requests (letting a
 // person in takes a role and a term, nothing to type for them), channels.
 import { api, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast, validity } from './lib.js';
+import { openExcel } from './excel.js';
 import { follow, goUp, showing } from './route.js';
 import { openShell } from './shell.js';
 
@@ -165,7 +166,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
   function tabsHTML() {
     const reqs = data.requests || [];
     const tabs = [['users', t('admin.tabUsers')], ['requests', t('admin.tabRequests')], ['channels', t('admin.tabChannels')]];
-    return `${topbar(t('admin.title'))}
+    return `${topbar(t('admin.title'), false, `<button class="icon-btn wide" id="excel">${icon('download', 17, 2)}Excel</button>`)}
       ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
       <div class="seg admin-tabs" role="group">${tabs.map(([id, label]) => `
         <button type="button" data-view="${id}" aria-pressed="${id === view}">${esc(label)}${
@@ -511,6 +512,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
     if ($('#reload')) $('#reload').addEventListener('click', () => { haptic(); error = ''; draw(); load(); });
     on('[data-view]', (el) => { haptic(); view = el.dataset.view; draw(); });
     on('[data-copy]', (el) => copy(el.dataset.copy));
+    if ($('#excel')) $('#excel').addEventListener('click', () => { haptic(); openExcel(state.data.stats); });
     if ($('#newUser')) $('#newUser').addEventListener('click', () => { haptic(); startCreate(); draw(); });
     on('[data-acc]', (el) => { haptic(); startAccount(el.dataset.acc); draw(); });
     on('[data-open-acc]', (el) => { haptic(); startAccount(el.dataset.openAcc); draw(); });

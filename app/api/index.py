@@ -11,6 +11,8 @@ method and header:
                                     (_web.py; own server only, WEB_LOGIN=on; needs the X-ESM-Web header)
   * POST  /api/index?action=..., GET /api/index with X-ESM-Web -> the same actions and data for a
                                     browser session cookie
+  * POST  /api/index?action=excel -> an admin's Excel file of a period (_excel.py): a browser gets the file
+                                    itself, in Telegram the bot sends it to the chat
   * GET   /api/index?cron=digest -> morning summaries (Vercel cron or the own server's timer,
                                     needs CRON_SECRET; only where the bot's webhook points)
 
@@ -50,6 +52,7 @@ import _board as board  # noqa: E402
 import _bot as bot  # noqa: E402
 import _botsetup as botsetup  # noqa: E402
 import _channels as channels  # noqa: E402
+import _excel as excel  # noqa: E402
 import _leader as leader  # noqa: E402
 import _web as web  # noqa: E402
 
@@ -1066,7 +1069,11 @@ _BOILERPLATE = re.compile(r"^(batafsil|батафсил|подробнее|по�
 # "ДунёУз - Тв да кўрсатмайдиган хабарлар канали!", "Катталар канали @SHOPIRLAR га обуна бўлинг", "Батафсил ..."
 _TAIL = re.compile(r"\s*(?:@\w{4,}\s*(?:[-–—][^\n]{0,80})?\s(?:kanali|канали)\W*|ДунёУз\s*-\s*Тв[^\n]*|"
                    r"Катталар канали[^\n]*|(?:^|(?<=[.!?…])\s)(?-i:Батафсил|Batafsil)\b[^\n]*)$", re.IGNORECASE)
+_TAIL_WORDS = ("@", "дунёуз", "катталар канали", "батафсил", "batafsil")   # one of them is in every tail (_TAIL is slow)
 _TAGS = re.compile(r"(?:^|\s)#\w+")                                  # "#Тезкор #Диққат" labels
+_WORDS = re.compile(r"[^\s|•·*_—–-]")
+_TWO_LETTERS = re.compile(r"\w\W*\w")
+_EDGE = "|" + "".join(c for c in map(chr, range(0x3001)) if c.isspace())
 # short lines that only ask to share the post or name the channel: "Яқинларга ҳам улашинг!",
 # "Бу видеони аёлларга юбориб қўйинг.", "ГРУППАЛАРГА ТАРҚАТИБ ҚЎЯМИЗ.", "новостей вместе с @oblakouz"
 _SHARE = re.compile(r"(?:юбориб|тарқатиб|yuborib|tarqatib)\W+(?:\w+\W+)?(?:қўй|қўя|qo.y|qo.ya)|"
@@ -1077,12 +1084,13 @@ def _clean_lines(raw):
     """Lines of a post for reading: no markdown, links, emoji, hashtags or channel footers."""
     lines = []
     for line in _EMOJI.sub("", str(raw or "")).splitlines():
-        if not re.sub(r"[\s|•·*_—–-]+", "", _URL.sub("", _MD_LINK.sub("", line))):
+        if not _WORDS.search(_URL.sub("", _MD_LINK.sub("", line))):
             continue                          # links only: "Telegram | Instagram", "Read more"
-        line = re.sub(r"\*\*|__|~~|`", "", _MD_LINK.sub(r"\1", line))
-        line = _TAGS.sub(" ", _TAIL.sub("", _URL.sub("", line)))
-        line = re.sub(r"^[\s|]+|[\s—–:|]+$", "", line)                # "#BREAKING | ..." -> "..."
-        if len(re.sub(r"\W", "", line)) < 2:
+        line = _URL.sub("", re.sub(r"\*\*|__|~~|`", "", _MD_LINK.sub(r"\1", line)))
+        if any(word in line.lower() for word in _TAIL_WORDS):
+            line = _TAIL.sub("", line)
+        line = _TAGS.sub(" ", line).lstrip(_EDGE).rstrip(_EDGE + "—–:")   # "#BREAKING | ..." -> "..."
+        if not _TWO_LETTERS.search(line):
             continue                          # what a footer left: "К" of "ККатталар канали"
         if not _BOILERPLATE.match(line) and not (len(line) < 90 and _SHARE.search(line)):
             lines.append(" ".join(line.split()))
@@ -1176,6 +1184,56 @@ def posts_page(body, channel_limit=20):
     return {"ok": True, "total": total, "items": items, "more": offset + len(items) < total}
 
 
+# ------------------------------------------------------------ Excel file ------
+EXCEL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+EXCEL_WAIT = 20                        # seconds a second file waits for its turn: the server has one core
+BOT_FILE_MAX = 50 * 1000 * 1000        # bytes: Telegram takes no larger file from a bot
+_EXCEL_LOCK = threading.Lock()
+
+
+def whole_post(raw, headline):
+    """A post's headline and its whole text, line by line (post_parts gives an excerpt in one line)."""
+    lines = _clean_lines(raw)
+    head = post_parts("", 0, headline)[0] or (lines[0] if lines else "")
+    return head, "\n".join(lines[1:] if lines and _same(lines[0], head) else lines)
+
+
+def excel_file(body):
+    """The Excel file of a period for an admin (_excel.py): {"file": bytes, "name", "caption"}."""
+    lo, hi = _date(body.get("from")), _date(body.get("to"))
+    if not lo or not hi:
+        return {"ok": False, "error": "bad_input"}
+    lo, hi = min(lo, hi), max(lo, hi)
+    lang = body.get("lang") if body.get("lang") in excel.LANGS else "uz"
+    if not _EXCEL_LOCK.acquire(timeout=EXCEL_WAIT):
+        return {"ok": False, "error": "busy"}
+    try:
+        t0 = time.time()
+        made = excel.build(DB_URL, lo, hi, lang, LEADER_SQL, whole_post, _post_link)
+    finally:
+        _EXCEL_LOCK.release()
+    if not made:
+        return {"ok": False, "error": "no_data"}
+    data, n = made
+    print(f"EXCEL {lo}..{hi} {lang}: {n} posts, {len(data) / 1e6:.1f} MB, {time.time() - t0:.1f} s")
+    when = bot.day_label(lo, lang) if lo == hi else bot.range_label(lo, hi, lang)
+    return {"ok": True, "file": data, "name": f"{bot.BRAND.replace(' ', '_')}_{lo}_{hi}.xlsx",
+            "caption": bot.facts_text(when, [(bot.tr(lang, "excel_posts"), bot.num(n, lang))])}
+
+
+def send_file(chat_id, made):
+    """A Mini App cannot save a file on a phone, so in Telegram the bot sends it to the chat."""
+    if len(made["file"]) > BOT_FILE_MAX:
+        return {"ok": False, "error": "excel_big"}
+    try:
+        tg("sendDocument", {"chat_id": chat_id, "caption": made["caption"], "parse_mode": "HTML"},
+           files={"document": (made["name"], made["file"], EXCEL_TYPE)}, timeout=120)
+        return {"ok": True}
+    except botsetup.TgError as e:
+        print("sendDocument failed:", e)
+        return {"ok": False, "error": "excel_send"}
+
+
 # ------------------------------------------------------- Mini App actions -----
 def _int(v):
     try:
@@ -1195,7 +1253,7 @@ ERROR_CODES = {"invalid": 401, "locked": 429, "too_many": 429, "blocked": 403, "
                "exists": 409, "last_channel": 409, "not_channel": 404,
                "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409,
                "no_access": 403, "web_busy": 429, "web_expired": 410, "web_denied": 403,
-               "web_off": 404, "unauthorized": 401}
+               "web_off": 404, "unauthorized": 401, "no_data": 404, "busy": 503, "excel_big": 413, "excel_send": 502}
 WEB_ONLY_TELEGRAM = ("login", "quick", "logout", "request")    # these change whose Telegram account it is
 
 
@@ -1257,6 +1315,8 @@ def app_action(user, action, body):
             r = {"ok": False, "error": "forbidden"}
         elif action == "admin":
             r = {**auth.overview(q), "channels": channels.listing(q)}
+        elif action == "excel":                       # {"file": ...}: the handler hands it over
+            r = excel_file(body)
         elif action == "channel_add":
             r = channels.add(q, user["id"], body.get("handle"), channel_info)
         elif action == "channel_rename":
@@ -1321,6 +1381,15 @@ class handler(BaseHTTPRequestHandler):
                                            f"SameSite=Strict; Max-Age={web.MAX_H * 3600 if cookie else 0}")
         self.end_headers()
         self.wfile.write(body)
+
+    def _file(self, name, data):
+        self.send_response(200)
+        self.send_header("Content-Type", EXCEL_TYPE)
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
 
     def _user(self, init):
         user = verify_init_data(init)
@@ -1433,7 +1502,14 @@ class handler(BaseHTTPRequestHandler):
             if browser and action in WEB_ONLY_TELEGRAM:
                 return self._json(403, {"ok": False, "error": "forbidden"})
             code, out = app_action(user, action, body)
+            if "file" in out:
+                if browser:
+                    return self._file(out["name"], out["file"])
+                out = send_file(user["id"], out)
+                code = 200 if out["ok"] else ERROR_CODES[out["error"]]
             return self._json(code, out)
+        except ConnectionError:                    # the page was closed before its answer (a long Excel file)
+            print("the browser left:", action)
         except Exception as e:
             print("ACTION ERROR:", action, repr(e))    # never logs the body (passwords)
             return self._json(500, {"ok": False, "error": "server"})

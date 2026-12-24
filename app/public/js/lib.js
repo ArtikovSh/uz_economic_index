@@ -54,6 +54,7 @@ const PATHS = {
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
   play: '<path d="M7 5l12 7-12 7V5Z"/>',
   monitor: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/>',
+  download: '<path d="M12 4v11.5M7 10.5l5 5 5-5M5 20h14"/>',
   book: '<path d="M5 4h13v14H7a2 2 0 0 0-2 2V4Z"/><path d="M5 20a2 2 0 0 1 2-2h11v3H7a2 2 0 0 1-2-1Z"/>',
 };
 export const icon = (name, size = 20, width = 1.8) =>
@@ -95,6 +96,8 @@ const D = {
       login_taken: 'Bu login band.', bad_login: 'Login talablarga mos emas.', weak_password: 'Parol talablarga mos emas.',
       no_request: 'Murojaat allaqachon ko‘rib chiqilgan.', self: 'O‘z hisobingizni o‘chira olmaysiz.', self_role: 'O‘z rolingizni o‘zgartira olmaysiz.',
       not_found: 'Topilmadi. Ro‘yxat yangilandi.',
+      no_data: 'Bu davr bo‘yicha ma’lumot yo‘q.', busy: 'Server band. Bir daqiqadan so‘ng qayta urinib ko‘ring.',
+      excel_send: 'Bot faylni yubora olmadi. Botda START tugmasini bosib, qayta urinib ko‘ring.', excel_big: 'Fayl juda katta. Qisqaroq davr tanlang.',
     },
     contact: {
       title: 'Administratorga murojaat', fullName: 'Ism va familiya', fullNamePh: 'Ism Familiya',
@@ -190,6 +193,8 @@ const D = {
       macro: 'Makroiqtisodiyot', central_bank: 'Markaziy bank', banking_finance: 'Bank va moliya',
       labour_income: 'Mehnat va daromad', energy_utility: 'Energetika', business: 'Biznes', transport: 'Transport', construction_realty: 'Qurilish',
     },
+    excel: { all: 'Butun davr', period: 'Davr', posts: 'Iqtisodiy xabarlar', get: 'Yuklab olish', send: 'Bot orqali olish',
+      making: 'Tayyorlanmoqda…', saved: 'Fayl yuklab olindi', sent: 'Bot faylni yubordi' },
     langTitle: 'Til',
   },
   ru: {
@@ -224,6 +229,8 @@ const D = {
       login_taken: 'Этот логин занят.', bad_login: 'Логин не соответствует требованиям.', weak_password: 'Пароль не соответствует требованиям.',
       no_request: 'Обращение уже рассмотрено.', self: 'Нельзя удалить свой аккаунт.', self_role: 'Нельзя изменить свою роль.',
       not_found: 'Не найдено. Список обновлён.',
+      no_data: 'За этот период нет данных.', busy: 'Сервер занят. Попробуйте через минуту.',
+      excel_send: 'Бот не смог отправить файл. Нажмите START в боте и попробуйте снова.', excel_big: 'Файл слишком большой. Выберите период короче.',
     },
     contact: {
       title: 'Обращение к администратору', fullName: 'Имя и фамилия', fullNamePh: 'Имя Фамилия',
@@ -319,6 +326,8 @@ const D = {
       macro: 'Макроэкономика', central_bank: 'Центральный банк', banking_finance: 'Банки и финансы',
       labour_income: 'Труд и доходы', energy_utility: 'Энергетика', business: 'Бизнес', transport: 'Транспорт', construction_realty: 'Строительство',
     },
+    excel: { all: 'Весь период', period: 'Период', posts: 'Экономические новости', get: 'Скачать', send: 'Получить через бота',
+      making: 'Готовится…', saved: 'Файл скачан', sent: 'Бот отправил файл' },
     langTitle: 'Язык',
   },
   en: {
@@ -353,6 +362,8 @@ const D = {
       login_taken: 'This login is taken.', bad_login: 'The login does not meet the rules.', weak_password: 'The password does not meet the rules.',
       no_request: 'The request has already been handled.', self: 'You cannot delete your own account.', self_role: 'You cannot change your own role.',
       not_found: 'Not found. The list was refreshed.',
+      no_data: 'No data for this period.', busy: 'The server is busy. Try again in a minute.',
+      excel_send: 'The bot could not send the file. Press START in the bot and try again.', excel_big: 'The file is too large. Choose a shorter period.',
     },
     contact: {
       title: 'Contact the administrator', fullName: 'Full name', fullNamePh: 'First Last',
@@ -448,6 +459,8 @@ const D = {
       macro: 'Macroeconomy', central_bank: 'Central bank', banking_finance: 'Banking & finance',
       labour_income: 'Labour & income', energy_utility: 'Energy', business: 'Business', transport: 'Transport', construction_realty: 'Construction',
     },
+    excel: { all: 'All time', period: 'Period', posts: 'Economic posts', get: 'Download', send: 'Get it from the bot',
+      making: 'Preparing…', saved: 'File downloaded', sent: 'The bot sent the file' },
     langTitle: 'Language',
   },
 };
@@ -644,7 +657,9 @@ async function request(query, body) {
   if (body) headers['Content-Type'] = 'application/json';
   const res = await fetch('/api/index' + query, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined });
   let data = {};
-  try { data = await res.json(); } catch (e) { /* empty body */ }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '');
+  if (res.ok && name) data = { ok: true, file: await res.blob(), name: name[1] };      // the admin's Excel file
+  else try { data = await res.json(); } catch (e) { /* empty body */ }
   if (res.status === 401 && onSessionEnd) { const ended = onSessionEnd; onSessionEnd = null; ended(); }
   return { ...data, status: res.status };
 }
@@ -697,6 +712,16 @@ export function openTelegram(url) {
 /** The same app in the browser of this computer or phone. */
 export function openSite(host) {
   try { tg.openLink(`https://${host}/`); } catch (e) { window.open(`https://${host}/`, '_blank'); }
+}
+/** Hands a file to the browser, which saves it under this name. */
+export function saveFile(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 export async function copy(text) {
   try { await navigator.clipboard.writeText(text); }

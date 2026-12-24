@@ -106,6 +106,7 @@ T = {
         "web_gone": "Bu havola endi ishlamaydi. Saytda yangi kod oling.",
         "web_off_btn": "Brauzerdan chiqish",
         "web_ended": "Barcha brauzer seanslari yopildi.",
+        "excel_posts": "Iqtisodiy xabarlar",
         "rejected": "Kirish so‘rovingiz rad etildi.",
         "no_app": "Mini App hali ulanmagan.",
         "roles": {"admin": "Admin", "economist": "Iqtisodchi", "leader": "Rahbariyat"},
@@ -191,6 +192,7 @@ T = {
         "web_gone": "Эта ссылка больше не работает. Получите на сайте новый код.",
         "web_off_btn": "Выйти в браузере",
         "web_ended": "Все сеансы в браузере завершены.",
+        "excel_posts": "Экономические новости",
         "rejected": "Ваш запрос на доступ отклонён.",
         "no_app": "Mini App ещё не подключено.",
         "roles": {"admin": "Админ", "economist": "Экономист", "leader": "Руководство"},
@@ -276,6 +278,7 @@ T = {
         "web_gone": "This link no longer works. Get a new code on the website.",
         "web_off_btn": "Sign out of the browser",
         "web_ended": "All browser sessions are closed.",
+        "excel_posts": "Economic posts",
         "rejected": "Your access request was declined.",
         "no_app": "The Mini App is not connected yet.",
         "roles": {"admin": "Admin", "economist": "Economist", "leader": "Leadership"},
@@ -373,7 +376,7 @@ _LEADER_TEXT = {
 for _lang, _words in _LEADER_TEXT.items():
     T[_lang].update({"leader_" + _key: _value for _key, _value in _words.items()})
 
-_LEADER_WEEKDAYS = {
+WEEKDAYS = {
     "uz": "dushanba seshanba chorshanba payshanba juma shanba yakshanba".split(),
     "ru": "понедельник вторник среда четверг пятница суббота воскресенье".split(),
     "en": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(),
@@ -519,7 +522,7 @@ def leader_caption(data, lang):
     start, end, kind = data["start"], data["end"], data["kind"]
     if kind == "kun":
         d = date.fromisoformat(start)
-        period = f"{day_label(d, lang, False)}, {_LEADER_WEEKDAYS[lang][d.weekday()]}"
+        period = f"{day_label(d, lang, False)}, {WEEKDAYS[lang][d.weekday()]}"
     else:
         period = range_label(start, end, lang)
     head = f"<b>{escape(tr(lang, 'leader_title_' + kind))} · {escape(period)}</b>"

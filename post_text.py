@@ -12,7 +12,11 @@ _BOILERPLATE = re.compile(r"^(batafsil|батафсил|подробнее|по�
 # "ДунёУз - Тв да кўрсатмайдиган хабарлар канали!", "Катталар канали @SHOPIRLAR га обуна бўлинг", "Батафсил ..."
 _TAIL = re.compile(r"\s*(?:@\w{4,}\s*(?:[-–—][^\n]{0,80})?\s(?:kanali|канали)\W*|ДунёУз\s*-\s*Тв[^\n]*|"
                    r"Катталар канали[^\n]*|(?:^|(?<=[.!?…])\s)(?-i:Батафсил|Batafsil)\b[^\n]*)$", re.IGNORECASE)
+_TAIL_WORDS = ("@", "дунёуз", "катталар канали", "батафсил", "batafsil")   # one of them is in every tail (_TAIL is slow)
 _TAGS = re.compile(r"(?:^|\s)#\w+")                                  # "#Тезкор #Диққат" labels
+_WORDS = re.compile(r"[^\s|•·*_—–-]")
+_TWO_LETTERS = re.compile(r"\w\W*\w")
+_EDGE = "|" + "".join(c for c in map(chr, range(0x3001)) if c.isspace())
 # short lines that only ask to share the post or name the channel: "Яқинларга ҳам улашинг!",
 # "Бу видеони аёлларга юбориб қўйинг.", "ГРУППАЛАРГА ТАРҚАТИБ ҚЎЯМИЗ.", "новостей вместе с @oblakouz"
 _SHARE = re.compile(r"(?:юбориб|тарқатиб|yuborib|tarqatib)\W+(?:\w+\W+)?(?:қўй|қўя|qo.y|qo.ya)|"
@@ -23,12 +27,13 @@ def _clean_lines(raw):
     """Lines of a post for reading: no markdown, links, emoji, hashtags or channel footers."""
     lines = []
     for line in _EMOJI.sub("", str(raw or "")).splitlines():
-        if not re.sub(r"[\s|•·*_—–-]+", "", _URL.sub("", _MD_LINK.sub("", line))):
+        if not _WORDS.search(_URL.sub("", _MD_LINK.sub("", line))):
             continue                          # links only: "Telegram | Instagram", "Read more"
-        line = re.sub(r"\*\*|__|~~|`", "", _MD_LINK.sub(r"\1", line))
-        line = _TAGS.sub(" ", _TAIL.sub("", _URL.sub("", line)))
-        line = re.sub(r"^[\s|]+|[\s—–:|]+$", "", line)                # "#BREAKING | ..." -> "..."
-        if len(re.sub(r"\W", "", line)) < 2:
+        line = _URL.sub("", re.sub(r"\*\*|__|~~|`", "", _MD_LINK.sub(r"\1", line)))
+        if any(word in line.lower() for word in _TAIL_WORDS):
+            line = _TAIL.sub("", line)
+        line = _TAGS.sub(" ", line).lstrip(_EDGE).rstrip(_EDGE + "—–:")   # "#BREAKING | ..." -> "..."
+        if not _TWO_LETTERS.search(line):
             continue                          # what a footer left: "К" of "ККатталар канали"
         if not _BOILERPLATE.match(line) and not (len(line) < 90 and _SHARE.search(line)):
             lines.append(" ".join(line.split()))

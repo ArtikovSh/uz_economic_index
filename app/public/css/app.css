@@ -205,6 +205,7 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 button.user { width: 100%; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
 .user .chev { display: flex; justify-content: flex-end; color: var(--muted); }
 .topbar .pill { margin-left: auto; }
+.topbar #excel { margin-left: auto; }
 .label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .label-row .label { font-size: 13px; font-weight: 600; }
 .readonly svg { flex: none; color: var(--muted); }
@@ -560,6 +561,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .admin > .topbar { padding: 0 0 16px; min-height: 52px; }
   .admin > .topbar h1 { font-size: 22px; letter-spacing: -.3px; }
   .admin.top > .topbar #back { display: none; }      /* the sections at the side lead out */
+  .topbar #excel { height: 40px; padding: 0 14px; font-size: 14px; }
   .admin .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .admin #newUser { width: auto; align-self: flex-end; }
   .admin .reqs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; align-items: start; }

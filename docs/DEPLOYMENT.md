@@ -164,6 +164,11 @@ chiqmaydi.
 - **Kanallar:** admin paneli → *Kanallar*. Ochiq kanal `@nom` yoki `t.me/nom` ko'rinishida
   qo'shiladi (bot Telegram'dan tekshiradi) yoki to'xtatiladi. O'zgarish keyingi kunlik
   yig'imdan kuchga kiradi; yakunlangan kunlar o'zgarmaydi. Kamida bitta kanal faol qoladi.
+- **Excel** (admin panelining yuqorisidagi *Excel* tugmasi, `app/api/_excel.py`): davr tanlanadi va bitta
+  fayl olinadi. Brauzerda fayl kompyuterga yuklanadi, Telegram ichida uni bot yuboradi. Faylda kunlik,
+  haftalik, oylik, choraklik va yillik indekslar, mavzular va o'sha davrning iqtisodiy xabarlari bor;
+  sanoq qoidalari quvurning o'z hisobotlaridagidek (`report_tables.py`), faqat yakunlangan kunlar kiradi.
+  Bir vaqtda bitta fayl tuziladi; qancha vaqt olgani server log'ida (`EXCEL ...` qatori).
 - **Himoya:** bitta Telegram hisobidan 5 ta xato parol — 15 daqiqa blok; bitta loginga
   10 ta xato — 30 daqiqa blok. Parol log'ga yozilmaydi.
 
@@ -192,7 +197,7 @@ ichida oching» deydi, Mini App esa har ikki holatda bir xil ishlayveradi.
 | Rol | Imkoniyat |
 |-----|-----------|
 | `economist` (Iqtisodchi) | to'liq dashboard va bot |
-| `admin` (Admin) | yuqoridagilar + foydalanuvchilar va kanallarni boshqarish |
+| `admin` (Admin) | yuqoridagilar + foydalanuvchilar va kanallarni boshqarish, Excel fayl |
 | `leader` (Rahbariyat) | alohida, soddaroq ilova va bot: spidometr, o'zi tanlagan mavzu va kanallar |
 
 Avvalgi `analyst` (Analitik) roli olib tashlangan: imkoniyati `economist` bilan bir xil edi. Unda

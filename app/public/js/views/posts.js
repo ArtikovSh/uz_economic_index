@@ -1,7 +1,8 @@
 // News: economic posts of a day or a date range, filtered by topic, tone and channel.
 import { api, errorText, esc, haptic, icon, openTelegram, segHTML, t } from '../lib.js';
-import { dayFull, monthName, num, postTime, range, views, weekdayShort } from '../fmt.js';
+import { dayFull, monthName, num, postTime, range, views } from '../fmt.js';
 import { addDays, channelCounts, dayCount } from '../stats.js';
+import { openDates } from './dates.js';
 import { topicName } from './overview.js';
 
 const TONES = ['all', 'pos', 'neu', 'neg'];
@@ -296,68 +297,19 @@ export function renderPosts(ctx) {
   }
 
   function openDate() {
-    const d = { mode: P.mode, from: P.from, to: P.to, picking: false, month: P.to.slice(0, 7) };
-    const lastMonth = model.last.slice(0, 7), firstMonth = model.first.slice(0, 7);
-    const presets = () => {
-      const m0 = `${lastMonth}-01`;
-      return [[t('ps.last7'), clamp(addDays(model.last, -6), model), model.last],
+    const m0 = `${model.last.slice(0, 7)}-01`;
+    openDates(ctx.sheet, model, t('ps.date'), { mode: P.mode, from: P.from, to: P.to }, {
+      presets: () => [[t('ps.last7'), clamp(addDays(model.last, -6), model), model.last],
         [t('ps.last30'), clamp(addDays(model.last, -29), model), model.last],
-        [monthName(+lastMonth.slice(5) - 1), clamp(m0, model), model.last]];
-    };
-    const html = () => {
-      const [y, m] = d.month.split('-').map(Number);
-      const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m, 0)).getUTCDate();
-      const cells = [];
-      for (let i = 0; i < offset; i += 1) cells.push('<span></span>');
-      for (let k = 1; k <= n; k += 1) {
-        const s = `${d.month}-${String(k).padStart(2, '0')}`, ok = model.has.has(s);
-        const edge = s === d.from || (d.mode === 'range' && !d.picking && s === d.to);
-        const inside = d.mode === 'range' && !d.picking && s > d.from && s < d.to;
-        cells.push(`<button type="button" data-day="${s}" ${ok ? '' : 'disabled'} class="${edge ? 'edge' : inside ? 'in' : ''}"
-          aria-pressed="${edge}" aria-label="${esc(dayFull(s))}">${k}</button>`);
-      }
-      const to = d.picking ? d.from : d.to;
-      const summary = d.mode === 'day' ? dayFull(d.from) : `${range(d.from, to)} · ${t('ps.nDays', { n: dayCount(d.from, to) })}`;
-      return `
-      <div class="seg">${segHTML([['range', t('ps.range')], ['day', t('ps.day')]], d.mode, 'mode')}</div>
-      ${d.mode === 'range' ? `<div class="chips">${presets().map(([label, a, b], i, all) => `<button type="button" data-preset="${i}"
-        aria-pressed="${!d.picking && i === all.findIndex(([, x, y]) => x === d.from && y === d.to)}">${esc(label)}</button>`).join('')}</div>` : ''}
-      <div class="cal-nav">
-        <button class="icon-btn" data-month="-1" ${d.month <= firstMonth ? 'disabled' : ''} aria-label="${esc(t('ps.prevMonth'))}">${icon('back', 16, 2)}</button>
-        <b>${esc(monthName(m - 1))} ${y}</b>
-        <button class="icon-btn" data-month="1" ${d.month >= lastMonth ? 'disabled' : ''} aria-label="${esc(t('ps.nextMonth'))}">${icon('chevronRight', 16, 2)}</button>
-      </div>
-      <div class="cal">${weekdayShort().map((w) => `<span class="wd">${esc(w)}</span>`).join('')}${cells.join('')}</div>
-      <p class="note muted"><b class="grey">${esc(t('ps.grey'))}</b>${esc(t('ps.greyTail'))}</p>
-      <div class="cal-foot"><span>${esc(summary)}</span><button class="btn primary" data-apply>${esc(t('ps.apply'))}</button></div>`;
-    };
-    ctx.sheet(t('ps.date'), html(), (body, close, fill) => {
-      const redraw = () => fill(html());
-      body.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-        haptic(); d.mode = b.dataset.mode; d.picking = false; if (d.mode === 'day') d.to = d.from; redraw();
-      }));
-      body.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-        haptic(); const [, a, z] = presets()[+b.dataset.preset];
-        Object.assign(d, { from: a, to: z, picking: false, month: z.slice(0, 7) }); redraw();
-      }));
-      body.querySelectorAll('[data-month]').forEach((b) => b.addEventListener('click', () => {
-        haptic(); const [y, m] = d.month.split('-').map(Number), x = new Date(Date.UTC(y, m - 1 + Number(b.dataset.month), 1));
-        d.month = `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`; redraw();
-      }));
-      body.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => {
-        haptic(); const s = b.dataset.day;
-        if (d.mode === 'day') { d.from = s; d.to = s; } else if (!d.picking) { d.from = s; d.to = s; d.picking = true; } else {
-          if (s < d.from) { d.to = d.from; d.from = s; } else d.to = s;
-          d.picking = false;
-        }
-        redraw();
-      }));
-      body.querySelector('[data-apply]').addEventListener('click', () => {
-        haptic(); close();
-        P.mode = d.mode; P.from = d.from; P.to = d.picking ? d.from : d.to;
-        if (P.mode === 'range' && P.from === P.to) P.mode = 'day';
+        [monthName(+m0.slice(5, 7) - 1), clamp(m0, model), model.last]],
+      foot: (c) => `<p class="note muted"><b class="grey">${esc(t('ps.grey'))}</b>${esc(t('ps.greyTail'))}</p>
+      <div class="cal-foot"><span>${esc(c.mode === 'day' ? dayFull(c.from)
+        : `${range(c.from, c.to)} · ${t('ps.nDays', { n: dayCount(c.from, c.to) })}`)}</span><button class="btn primary" data-apply>${esc(t('ps.apply'))}</button></div>`,
+      apply(c, close) {
+        close();
+        P.mode = c.from === c.to ? 'day' : c.mode; P.from = c.from; P.to = c.to;
         load(true);
-      });
+      },
     });
   }
 

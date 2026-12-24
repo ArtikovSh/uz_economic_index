@@ -63,6 +63,8 @@ oy, chorak va yil uchun formula bir xil.
 - Excel hisobot — kunlik, haftalik, oylik, choraklik, yillik indekslar, mavzular hissasi va xabarlar;
   xabarlarda to'liq matn va model ham bor. Har run'ning **Actions artifact**'ida (90 kun saqlanadi);
   repo'ga yozilmaydi
+- Tanlangan davrning Excel fayli — ilovadagi admin panelidan, *Excel* tugmasi bilan (indekslar, mavzular va
+  o'sha davrning iqtisodiy xabarlari)
 
 ## GitHub sozlamalari
 
