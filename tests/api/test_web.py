@@ -266,7 +266,7 @@ def test_session_ends_on_logout_idle_age_and_unbinding(server):
     assert wcall(server, cookie=cookie)[1] == {"auth": "web_login"}
     assert wcall(server, action="lang", body={"lang": "ru"}, cookie=cookie)[0] == 401
 
-    for action in ("reset", "relink", "delete"):                      # the admin takes the account away
+    for action in ("reset", "delete"):                                # the admin takes the account away
         index.auth._bind(index.q, acc["id"], U(210))
         cookie = sign_in(server, 210)
         assert call(server, U(OWNER), action, {"id": acc["id"]})[0] == 200

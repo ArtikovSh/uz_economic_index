@@ -18,8 +18,8 @@ Index figures come from the `indices` table (one row per closed day / week / mon
 quarter / year): EAI = % of non-ad posts that are economic, ESI = 100*(pos-neg)/econ.
 
 Access: only people an admin let in can use the bot and the Mini App, by their Telegram account:
-an approved request, a one-time invitation link (t.me/<bot>?start=inv-...) or an older login +
-password (_auth.py); BOT_ADMIN_ID is always the owner-admin. Roles: analyst / economist / admin / leader.
+an approved request or an older login + password (_auth.py); BOT_ADMIN_ID is always the owner-admin.
+Roles: analyst / economist / admin / leader.
 Admins also manage the channel list the pipeline collects (_channels.py). The bot's words in
 three languages are in _bot.py; /setup (_botsetup.py) configures its profile and icons.
 
@@ -254,7 +254,7 @@ def app_url(screen=""):
     return WEBAPP_URL.rstrip("/") + "/" + (f"?screen={screen}" if screen else "")
 
 
-INVITE, WEB = "inv-", "web-"            # what /start is given by an invitation link and by the browser's sign-in page
+WEB = "web-"                            # what /start is given by the browser's sign-in page
 _BOT_NAME = None
 
 
@@ -716,8 +716,8 @@ def notify_new_request(req):
 
 
 def welcome_after_login(user):
-    """The bot tells a person that they are in (an approved request, an invitation link, a login) and
-    shows what comes next. Returns whether the message was delivered."""
+    """The bot tells a person that they are in (an approved request, a login) and shows what comes
+    next. Returns whether the message was delivered."""
     state, acc = auth.principal(q, user["id"], ADMIN_ID, seen=False)
     if state != "ok":
         return False
@@ -731,7 +731,7 @@ def welcome_after_login(user):
         kb = {"inline_keyboard": [[bot.button(bot.tr(lang, "today_s"), em, "esi", callback_data="nav:today")]
                                   + ([bot.button(bot.tr(lang, "app"), em, "dashboard", "primary",
                                                  web_app={"url": app_url()})] if WEBAPP_URL else [])]}
-    if kb and not (bot.user_row(q, user["id"]) or {}).get("lang"):   # a link brought them here: no language chosen yet
+    if kb and not (bot.user_row(q, user["id"]) or {}).get("lang"):   # they came straight to the app: no language chosen yet
         kb["inline_keyboard"].append([bot.button(bot.tr(lang, "lang_ask"), em, "globe", callback_data="lang:ask")])
     return send(user["id"], text, reply_markup=kb)
 
@@ -744,32 +744,6 @@ def come_back(user):
         if state == "ok" and acc["role"] == "leader":
             set_chat_menu(user["id"], bot.lang_of(q, user), extra=("me",) if acc.get("can_view") else ())
     return r
-
-
-def open_invite(chat_id, user, token, em):
-    """/start inv-<token>: the first person to open an invitation link is let in; the admin who made
-    it learns who that was. Somebody who is in already does not use it up."""
-    lang = bot.lang_of(q, user)
-    state, _ = who(user)
-    if state == "ok":
-        return send(chat_id, escape(bot.tr(lang, "invite_have")))
-    if state == "blocked":
-        return gate(chat_id, state, lang, em)
-    r = auth.accept_invite(q, user, token)
-    if not r["ok"]:
-        return gate(chat_id, "invite_bad", lang, em)
-    welcome_after_login(user)
-    acc, admin = r["account"], r["account"]["created_by"]
-    if not ((auth.principal(q, admin, ADMIN_ID, seen=False)[1] if admin else None) or {}).get("can_view"):
-        admin = ADMIN_ID                                 # made by somebody who is no longer an admin: the owner is told
-    if admin:
-        to = bot.lang_of(q, {"id": int(admin)})
-        name = " ".join(filter(None, [user.get("first_name"), user.get("last_name")]))
-        facts = [(bot.tr(to, "f_name"), acc["full_name"] or name or "—"),
-                 (bot.tr(to, "f_tg"), f"@{user['username']}" if user.get("username") else name or "—"),
-                 (bot.tr(to, "f_role"), bot.tr(to, "roles")[acc["role"]])]
-        send(int(admin), bot.facts_text(bot.tr(to, "invite_used"), facts, em, "user"),
-             reply_markup=app_kb(bot.tr(to, "admin_btn"), "admin", em, "user"))
 
 
 def web_facts(agent, lang):
@@ -913,8 +887,6 @@ def handle_update(update):
     em = emoji()
     if cmd == "/start":
         payload = (text.split() + [""])[1]
-        if payload.startswith(INVITE):
-            return open_invite(chat_id, user, payload[len(INVITE):], em)
         row = bot.user_row(q, user["id"])
         state, acc = who(user)
         if payload.startswith(WEB) and state == "ok":
@@ -1216,7 +1188,7 @@ def _password(body):
 ERROR_CODES = {"invalid": 401, "locked": 429, "too_many": 429, "blocked": 403, "expired": 403,
                "other_account": 403, "forbidden": 403, "not_found": 404, "no_request": 404,
                "exists": 409, "last_channel": 409, "not_channel": 404,
-               "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409, "self_link": 409,
+               "tg_unavailable": 503, "login_taken": 409, "self": 409, "self_role": 409,
                "no_access": 403, "web_busy": 429, "web_expired": 410, "web_denied": 403,
                "web_off": 404, "unauthorized": 401}
 WEB_ONLY_TELEGRAM = ("login", "quick", "logout", "request")    # these change whose Telegram account it is
@@ -1293,16 +1265,6 @@ def app_action(user, action, body):
             req = r.pop("request", None)
             if r["ok"]:
                 r["delivered"] = bool(welcome_after_login({"id": req["telegram_id"]}))
-        elif action in ("invite", "relink"):          # a one-time link: a new account, or a new link to one
-            try:
-                link = bot_link(INVITE)                # first of all: without it nothing is made
-            except botsetup.TgError:
-                r = {"ok": False, "error": "tg_unavailable"}
-            else:
-                r = (auth.create_invite(q, user["id"], body.get("role"), str(body.get("term")), body.get("name"))
-                     if action == "invite" else auth.renew_invite(q, _int(body.get("id")), user["id"]))
-                if r["ok"]:
-                    r["link"] = link + r.pop("token")
         elif action == "check_login":
             r = {"ok": True, "state": auth.login_status(q, auth.normalize_login(body.get("login")))}
         elif action == "create":

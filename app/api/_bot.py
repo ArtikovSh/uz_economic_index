@@ -69,11 +69,6 @@ T = {
         "contact_btn": "Administratorga murojaat",
         "activated": "Hisob faollashtirildi", "access_given": "Ruxsat berildi",
         "lang_ask": "Til / Язык / Language",
-        "invite_have": "Siz allaqachon kirgansiz. Havola ishlatilmadi: u yangi foydalanuvchi uchun.",
-        "invite_bad_title": "Havola ishlamaydi",
-        "invite_bad_text": "Havola ishlatilgan yoki muddati o‘tgan. Administratordan yangi havola oling "
-                           "yoki ruxsat so‘rang.",
-        "invite_used": "Taklif qabul qilindi", "f_role": "Rol",
         "morning": "Kunlik xulosa har kuni ertalab shu yerga keladi.",
         "login_role": "Login: {login}\nRol: {role}",
         "today": "Kunlik xulosa", "week": "Haftalik xulosa", "topics": "Mavzular", "top": "Asosiy xabarlar",
@@ -162,11 +157,6 @@ T = {
         "contact_btn": "Написать администратору",
         "activated": "Аккаунт активирован", "access_given": "Доступ открыт",
         "lang_ask": "Til / Язык / Language",
-        "invite_have": "Вы уже вошли. Ссылка не использована: она для нового пользователя.",
-        "invite_bad_title": "Ссылка не работает",
-        "invite_bad_text": "Ссылка уже использована или устарела. Попросите у администратора новую "
-                           "или запросите доступ.",
-        "invite_used": "Приглашение принято", "f_role": "Роль",
         "morning": "Итоги дня будут приходить сюда каждое утро.",
         "login_role": "Логин: {login}\nРоль: {role}",
         "today": "Итоги дня", "week": "Итоги недели", "topics": "Темы", "top": "Главные новости",
@@ -255,11 +245,6 @@ T = {
         "contact_btn": "Contact the administrator",
         "activated": "Account activated", "access_given": "Access granted",
         "lang_ask": "Til / Язык / Language",
-        "invite_have": "You are already signed in. The link was not used: it is for a new user.",
-        "invite_bad_title": "This link does not work",
-        "invite_bad_text": "The link has been used or is too old. Get a new one from the administrator, "
-                           "or ask for access.",
-        "invite_used": "Invitation accepted", "f_role": "Role",
         "morning": "The daily summary will arrive here every morning.",
         "login_role": "Login: {login}\nRole: {role}",
         "today": "Daily summary", "week": "Weekly summary", "topics": "Topics", "top": "Top posts",
@@ -750,7 +735,7 @@ def welcome_text(lang, em=None, with_pick=True):
 
 def gate_text(state, lang, em=None):
     """Not in: login (ask for access) | back (signed out, one tap away) | wait (the request is sent) |
-    invite_bad | blocked | expired."""
+    blocked | expired."""
     if state == "login":
         return (f"{ic(em, 'lock')}<b>{escape(tr(lang, 'login_title'))}</b>\n{escape(tr(lang, 'login_text'))}\n\n"
                 f"<i>{escape(tr(lang, 'login_note'))}</i>")

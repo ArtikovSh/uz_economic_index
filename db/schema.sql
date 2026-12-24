@@ -90,16 +90,11 @@ create table if not exists accounts (
     failed_logins  integer     not null default 0,
     locked_until   timestamptz,
     view_role      text,                  -- an admin's chosen view: another role's eyes; null = their own
-    quick_tg       bigint,                -- the Telegram account that may come back with one tap after a sign-out
-    invite_hash    text,                  -- sha256 of the one-time invitation link's token
-    invite_until   timestamptz
+    quick_tg       bigint                 -- the Telegram account that may come back with one tap after a sign-out
 );
 -- for a database made before these columns existed
 alter table accounts add column if not exists view_role text;
 alter table accounts add column if not exists quick_tg bigint;
-alter table accounts add column if not exists invite_hash text;
-alter table accounts add column if not exists invite_until timestamptz;
-create unique index if not exists idx_accounts_invite on accounts (invite_hash);
 create table if not exists access_requests (
     id             bigserial primary key,
     telegram_id    bigint      not null,

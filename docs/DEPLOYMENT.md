@@ -121,8 +121,8 @@ Indekslar jadvali bilan bir xil chiqadi; hali yopilmagan davr "Yakunlanmagan" de
 1. `SUPABASE_DB_URL` secret → workflow'ni ishga tushiring → DB to'ladi.
 2. Botga `/start` → admin → `/today` ishlayapti.
 3. `/app` yoki Menu tugmasi → Mini App ochiladi, dashboard ko'rinadi.
-4. Mini App → admin paneli → *Yangi foydalanuvchi* → havola yarating va uni boshqa Telegram
-   hisobidan ochib ko'ring.
+4. Boshqa Telegram hisobidan botni ochib ruxsat so'rang, admin panelida *Murojaatlar* → *Ruxsat
+   berish* ni bosing: o'sha hisobda ilova o'zi ochilishi kerak.
 
 ---
 
@@ -131,18 +131,22 @@ Bot va Mini App faqat admin ruxsat bergan odamlar uchun. Login va parol kerak em
 kimligini Telegram tasdiqlaydi, admin esa uning Telegram hisobiga ruxsat beradi. `BOT_ADMIN_ID`
 (bot egasi) doim kiradi va hisobdan chiqmaydi.
 
-**Odam qanday kiradi:**
+**Yangi odam qanday kiradi:**
 
-- **So'rov bilan:** botda *Ruxsat so'rash* → ism va bo'lim → *So'rov yuborish*. Sizga bot xabar
-  beradi, tugmasi *Murojaatlar*ni ochadi. *Ruxsat berish* → rol va muddat → *Ruxsat berish*: odam
-  darhol kiradi, ochiq turgan ilova o'zi ochiladi, botga ham xabar boradi.
-- **Havola bilan:** *Foydalanuvchilar* → *Yangi foydalanuvchi* → *Havola* → rol va muddat →
-  *Telegram'da yuborish*. Odam havolani ochib *START* ni bosadi va kiradi. Havola **bir marta**
-  ishlaydi, 7 kun amal qiladi; kim kirganini bot sizga yozadi. Bazada havolaning faqat xeshi turadi.
-- **Qaytish:** hisobdan chiqqan odam (Mini App → *Hisob* → *Hisobdan chiqish* yoki botda `/logout`)
-  o'sha Telegram hisobidan bitta *Kirish* tugmasi bilan qaytadi.
+1. Odam botni ochadi, tilni tanlaydi va *Ruxsat so'rash* ni bosadi.
+2. Ismi va bo'limini tekshirib, *So'rov yuborish* ni bosadi va kutadi.
+3. Bot egasiga xabar keladi, uning tugmasi admin panelidagi *Murojaatlar*ni ochadi.
+4. *Ruxsat berish* → rol va muddat → *Ruxsat berish*.
+5. Odam darhol kiradi: ochiq turgan ilova o'zi ochiladi, botga ham xabar boradi.
+
+**Boshqa holatlar:**
+
+- **Hisobdan chiqqan odam** (Mini App → *Hisob* → *Hisobdan chiqish* yoki botda `/logout`) o'sha
+  Telegram hisobidan bitta *Kirish* tugmasi bilan qaytadi.
+- **Telegram hisobini almashtirgan odam** yangisidan qayta so'rov yuboradi. Unga ruxsat bering va
+  ro'yxatdagi eski hisobini o'chiring.
 - **Login va parol bilan** (avvalgi usul): kirish ekranining pastidagi *Shular bilan kiring*. Yangi
-  login ham yaratish mumkin: *Yangi foydalanuvchi* → *Login va parol*, avtomatik yoki qo'lda.
+  login ham yaratish mumkin: *Foydalanuvchilar* → *Yangi foydalanuvchi*, avtomatik yoki qo'lda.
   Login: 3–32 belgi, kichik lotin harflari, raqamlar va `. _ -`, harf bilan boshlanadi. Parol:
   8–64 belgi, harf va raqam bor, bo'sh joy yo'q, loginni o'z ichiga olmaydi; **bir marta**
   ko'rsatiladi, bazada faqat xeshi (scrypt) turadi. Birinchi kirishda login Telegram hisobiga
@@ -150,11 +154,10 @@ kimligini Telegram tasdiqlaydi, admin esa uning Telegram hisobiga ruxsat beradi.
 
 **Admin paneli** uch bo'limdan iborat: *Foydalanuvchilar*, *Murojaatlar*, *Kanallar*.
 
-- **Foydalanuvchi sahifasi** (ro'yxatdagi qatorni bosing): ma'lumotlar, *Yangi kirish havolasi*
-  (odam Telegram hisobini almashtirsa yoki havola yo'qolsa; eski hisob, havola va parol shu zahoti
-  ishlamay qoladi), *Muddatni uzaytirish* (joriy muddat tugamagan bo'lsa, o'shandan boshlab),
-  *Rolni o'zgartirish*, *Bloklash*, *Foydalanuvchini o'chirish*; paroli borlarda *Parolni
-  o'zgartirish* ham. Har bir amal tasdiqlash tugmasi bilan bajariladi.
+- **Foydalanuvchi sahifasi** (ro'yxatdagi qatorni bosing): ma'lumotlar, *Muddatni uzaytirish*
+  (joriy muddat tugamagan bo'lsa, o'shandan boshlab), *Rolni o'zgartirish*, *Bloklash*,
+  *Foydalanuvchini o'chirish*; paroli borlarda *Parolni o'zgartirish* ham. Har bir amal
+  tasdiqlash tugmasi bilan bajariladi.
 - **Murojaatlar:** so'rovni xabarsiz yopish yoki rad etish (odamga xabar boradi) ham mumkin. Muddati
   tugagan yoki bloklangan odamga ruxsat berilsa, o'zining avvalgi hisobi qayta ochiladi. Ko'rib
   chiqilganlar bo'limning pastida qoladi.
@@ -162,7 +165,7 @@ kimligini Telegram tasdiqlaydi, admin esa uning Telegram hisobiga ruxsat beradi.
   qo'shiladi (bot Telegram'dan tekshiradi) yoki to'xtatiladi. O'zgarish keyingi kunlik
   yig'imdan kuchga kiradi; yakunlangan kunlar o'zgarmaydi. Kamida bitta kanal faol qoladi.
 - **Himoya:** bitta Telegram hisobidan 5 ta xato parol — 15 daqiqa blok; bitta loginga
-  10 ta xato — 30 daqiqa blok. Parol va havolalar log'ga yozilmaydi.
+  10 ta xato — 30 daqiqa blok. Parol log'ga yozilmaydi.
 
 **Brauzerdan kirish** (`app/api/_web.py`; hozir **o'chiq**, o'z serverda `WEB_LOGIN=on` bo'lsa
 yoqiladi): sahifa QR kod, tugma va ikki xonali raqam ko'rsatadi. Odam kodni telefonida ochib *START* ni
@@ -196,8 +199,7 @@ tokeniga emas. Tartib:
    `https://api.telegram.org/bot<ESKI_TOKEN>/deleteWebhook`
 6. Yangi botda `/setup`: nom, tavsif, buyruqlar, menyu tugmasi, avatar va Premium ikonkalar
    yangi bot uchun qaytadan o'rnatiladi. Tavsif rasmi — @BotFather `/setdescriptionpic`.
-7. Foydalanuvchilar yangi botni ochib `/start` bosadi; ruxsat qayta so'ralmaydi. Eski bot nomi bilan
-   yuborilgan, hali ochilmagan kirish havolalari ishlamaydi: ularga yangisini yarating.
+7. Foydalanuvchilar yangi botni ochib `/start` bosadi; ruxsat qayta so'ralmaydi.
 
 Karta rasmlari bir marta yuklanib, Telegram bergan raqam (`bot_cards`) bilan qayta yuboriladi.
 Bu raqamlar faqat yuklagan botda ishlaydi: yangi bot eski raqamni yuborganda Telegram rad etadi,

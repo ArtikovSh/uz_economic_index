@@ -177,6 +177,7 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .context.wrap { margin: 0; align-items: flex-start; padding: 10px 12px; line-height: 1.45; }
 .context.wrap svg { flex: none; margin-top: 1px; }
 .context.wrap span { white-space: normal; }
+.context.wrap + .card { margin-top: 12px; }
 .creds { border: 1px solid var(--primaryLine); background: var(--primarySoft); border-radius: 14px; padding: 14px; display: flex;
   flex-direction: column; gap: 10px; }
 .creds .ok { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--primary-ink); }
@@ -185,7 +186,6 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .secret div { flex: 1; min-width: 0; }
 .secret small { display: block; font-size: 11px; color: var(--muted); }
 .secret .mono { font-size: 15px; overflow-wrap: anywhere; }
-.secret .mono.small { display: block; font-size: 13px; line-height: 1.45; }
 .users { padding: 4px 14px; }
 .user { display: grid; grid-template-columns: 38px minmax(0, 1fr) 36px; align-items: center; gap: 10px; padding: 10px 0; }
 .user + .user { border-top: 1px solid var(--line); }

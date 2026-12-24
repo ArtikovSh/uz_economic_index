@@ -6,10 +6,8 @@ login or a password: an admin lets a Telegram account in, and that verified iden
 
 * Asking: a person sends an access request from the Mini App; an admin approves it with a role
   and a term, and that Telegram account is in at once (grant).
-* Inviting: an admin makes an account and a one-time link to the bot; the first Telegram account
-  to open it within a week is in (create_invite, accept_invite), and the admin is told who it was.
 * Signing out unbinds the account; the same Telegram account comes back with one tap
-  (quick_login), unless an admin has blocked, reset or moved the account in the meantime.
+  (quick_login), unless an admin has blocked, reset or deleted the account in the meantime.
 * The older way still works: an account with a login + password, shown once and stored only as a
   scrypt hash. The first successful sign-in binds it to that Telegram account, and it cannot be
   used from another one until it is signed out. Failed sign-ins are rate-limited per Telegram
@@ -40,7 +38,6 @@ TG_MAX_FAILS, TG_LOCK_MIN = 5, 15                 # per Telegram account
 LOGIN_MAX_FAILS, LOGIN_LOCK_MIN = 10, 30          # per login
 OPEN_REQUESTS_MAX = 3
 NO_PASSWORD = ""                                   # password_hash of an account without one: nothing matches it
-INVITE_DAYS = 7                                    # an unused invitation link stops working after this
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"   # no 0/O, 1/l/I
 
 SCHEMA = """
@@ -89,12 +86,8 @@ create table if not exists auth_failures (
 );
 -- an admin's chosen view (another role's eyes, to check what it sees); null = their own role
 alter table accounts add column if not exists view_role text;
--- signing in without a password: the Telegram account that may come back with one tap after a
--- sign-out, and the one-time invitation link (its sha256)
+-- the Telegram account that may come back with one tap after a sign-out
 alter table accounts add column if not exists quick_tg bigint;
-alter table accounts add column if not exists invite_hash text;
-alter table accounts add column if not exists invite_until timestamptz;
-create unique index if not exists idx_accounts_invite on accounts (invite_hash);
 -- (whoever was in, or was approved but had not signed in yet, before that column existed)
 update accounts set quick_tg = coalesce(telegram_id, reserved_tg)
  where quick_tg is null and (telegram_id is not null or (reserved_tg is not null and bound_at is null));
@@ -318,8 +311,7 @@ def _bind(q, account_id, tg_user, seen=True):
     q("""update accounts set telegram_id = nullif(telegram_id, %s), quick_tg = nullif(quick_tg, %s)
          where (telegram_id=%s or quick_tg=%s) and id<>%s""", (tg_id, tg_id, tg_id, tg_id, account_id))
     q("""update accounts set telegram_id=%s, last_tg=%s, quick_tg=%s, tg_username=%s, tg_name=%s, bound_at=now(),
-           last_seen_at = case when %s then now() else last_seen_at end, failed_logins=0, locked_until=null,
-           invite_hash=null, invite_until=null
+           last_seen_at = case when %s then now() else last_seen_at end, failed_logins=0, locked_until=null
          where id=%s""", (tg_id, tg_id, tg_id, tg_user.get("username"), _tg_name(tg_user), seen, account_id))
     q("delete from auth_failures where telegram_id=%s", (tg_id,))
 
@@ -380,7 +372,7 @@ def has_open_request(q, tg_id):
 def overview(q):
     accounts = q("""select id, login, role, status, expires_at, telegram_id, tg_username, tg_name,
                            full_name, organization, created_at, bound_at, last_seen_at,
-                           password_hash <> '' as has_password, invite_until
+                           password_hash <> '' as has_password
                     from accounts order by created_at desc, id desc""") or []
     for a in accounts:
         a["state"] = account_state(a)
@@ -412,8 +404,8 @@ def _open_request(q, request_id):
 
 
 def create_account(q, admin_tg, role, term, login_name=None, password=None):
-    """New login + password (returned once), for somebody who cannot open a link. The admin may type
-    either; otherwise the login is the role's next number and the password is random."""
+    """The older way: a new login + password (returned once), handed over by the admin. The admin may
+    type either; otherwise the login is the role's next number and the password is random."""
     if role not in ROLES or term not in TERMS:
         return {"ok": False, "error": "bad_input"}
     if login_name:
@@ -485,59 +477,6 @@ def grant(q, admin_tg, request_id, role, term):
     return {"ok": True, "account": acc, "request": req}
 
 
-def _token_hash(token):
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def create_invite(q, admin_tg, role, term, name=None):
-    """A new account and the token of its one-time link (returned once; only its hash is stored)."""
-    if role not in ROLES or term not in TERMS:
-        return {"ok": False, "error": "bad_input"}
-    token, until = secrets.token_urlsafe(24), now() + timedelta(days=INVITE_DAYS)
-    row = _add_account(q, role, password_hash=NO_PASSWORD, expires_at=_term_end(term), created_by=admin_tg,
-                       full_name=_clean(name, 80) or None, invite_hash=_token_hash(token), invite_until=until)
-    if isinstance(row, str):
-        return {"ok": False, "error": row}
-    return {"ok": True, "account": row, "token": token, "until": until}
-
-
-def renew_invite(q, account_id, admin_tg):
-    """A new one-time link for an account whose link was lost or whose owner has a new Telegram
-    account. The old link, the password and the Telegram account it was bound to stop working."""
-    acc = (q("select id, telegram_id, status, expires_at from accounts where id=%s", (account_id,), one=True)
-           if account_id else None)
-    if not acc:
-        return {"ok": False, "error": "not_found"}
-    if acc["telegram_id"] is not None and str(acc["telegram_id"]) == str(admin_tg):
-        return {"ok": False, "error": "self_link"}
-    if acc["status"] == "blocked":
-        return {"ok": False, "error": "blocked"}
-    if _expired(acc):                                    # the link would let nobody in
-        return {"ok": False, "error": "expired"}
-    token = secrets.token_urlsafe(24)
-    until = min(filter(None, (now() + timedelta(days=INVITE_DAYS), acc["expires_at"])))
-    row = q("""update accounts set telegram_id=null, quick_tg=null, reserved_tg=null, password_hash=%s, failed_logins=0,
-                 locked_until=null, created_by=%s, invite_hash=%s, invite_until=%s
-               where id=%s returning id, login, role, expires_at, full_name""",
-            (NO_PASSWORD, admin_tg, _token_hash(token), until, account_id), one=True)
-    return {"ok": True, "account": row, "token": token, "until": until}
-
-
-def accept_invite(q, tg_user, token):
-    """Someone opened an invitation link: the account becomes this Telegram account's. A single
-    statement takes the link, so of two people opening it only one gets in."""
-    if not isinstance(token, str) or not 16 <= len(token) <= 64:
-        return {"ok": False, "error": "bad_invite"}
-    acc = q("""update accounts set invite_hash=null, invite_until=null
-               where invite_hash=%s and invite_until > now() and telegram_id is null and status='active'
-                 and (expires_at is null or expires_at > now())
-               returning id, login, role, full_name, created_by""", (_token_hash(token),), one=True)
-    if not acc:
-        return {"ok": False, "error": "bad_invite"}
-    _bind(q, acc["id"], tg_user)
-    return {"ok": True, "account": acc}
-
-
 def reset_password(q, account_id, password=None):
     """New password (typed by the admin or random); the account is unbound, so it must be signed in
     again with it: the one-tap way back is closed too."""
@@ -547,8 +486,7 @@ def reset_password(q, account_id, password=None):
     if password is not None and password_problems(str(password), acc["login"]):
         return {"ok": False, "error": "weak_password"}
     password = str(password) if password is not None else new_password()
-    row = q("""update accounts set password_hash=%s, telegram_id=null, quick_tg=null, invite_hash=null,
-                 invite_until=null, failed_logins=0, locked_until=null
+    row = q("""update accounts set password_hash=%s, telegram_id=null, quick_tg=null, failed_logins=0, locked_until=null
                where id=%s returning id, login, role, expires_at""", (hash_password(password), account_id), one=True)
     return {"ok": True, "account": row, "password": password} if row else {"ok": False, "error": "not_found"}
 

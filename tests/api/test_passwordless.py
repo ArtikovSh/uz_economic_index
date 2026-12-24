@@ -1,22 +1,19 @@
-"""Getting in without a login or a password: an approved request, a one-time invitation link, and one tap
-back after a sign-out. Telegram's verified identity is all a person needs."""
-import re
-
+"""Getting in without a login or a password: an approved request, and one tap back after a sign-out.
+Telegram's verified identity is all a person needs."""
 import pytest
 
 from test_auth import OWNER, U, _auth, admin_create, call, fresh_db, index, press, server, upd  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
-def bot_name(fresh_db, monkeypatch):  # noqa: F811
-    """Telegram answers getMe (the links need the bot's name); every other call goes to `calls`."""
+def tg_calls(fresh_db, monkeypatch):  # noqa: F811
+    """What the bot asks Telegram for besides sending messages (menus and the like)."""
     calls = []
 
     def fake(method, params=None, files=None, timeout=30):
         calls.append((method, params))
-        return {"username": "demo_bot"} if method == "getMe" else {}
+        return {}
     monkeypatch.setattr(index, "tg", fake)
-    monkeypatch.setattr(index, "_BOT_NAME", None)
     monkeypatch.setattr(index, "answer_cb", lambda *a, **k: None)
     index.q("drop table if exists leader_prefs")
     yield calls
@@ -32,17 +29,6 @@ def ask(server, uid, reason="access", name="Ali Valiyev"):
 
 def grant(server, rq, role="analyst", term="30", admin=OWNER):
     return call(server, U(admin), "grant", {"request_id": rq["id"], "role": role, "term": term})
-
-
-def invite(server, role="analyst", term="30", **body):
-    code, r = call(server, U(OWNER), "invite", {"role": role, "term": term, **body})
-    assert code == 200, r
-    return r
-
-
-def start(uid, link, lang="uz"):
-    """What Telegram sends the bot when a link to it is opened and START is pressed."""
-    index.handle_update(upd(uid, "/start " + link.split("?start=")[1], lang=lang))
 
 
 def accounts(server):
@@ -114,7 +100,7 @@ def test_a_question_is_not_a_request_for_access(server, fresh_db):
     rq = ask(server, 58, reason="other")
     assert call(server, U(58))[1]["request_open"] is False          # may still ask for access itself
     call(server, U(58), "lang", {"lang": "uz"})
-    start(58, "x?start=")
+    index.handle_update(upd(58, "/start"))
     assert "Ruxsat so‘rash" in fresh_db[-1][2]["reply_markup"]["inline_keyboard"][0][0]["text"]
     ask(server, 58)
     assert call(server, U(58))[1]["request_open"] is True
@@ -135,11 +121,11 @@ def test_who_may_grant(server):
     assert call(server, U(51))[1]["me"]["is_admin"] is True
 
 
-def test_a_leader_gets_their_own_screen_and_menu(server, fresh_db, bot_name):
+def test_a_leader_gets_their_own_screen_and_menu(server, fresh_db, tg_calls):
     assert grant(server, ask(server, 52), "leader")[1]["delivered"] is True
     chat, text, kw = fresh_db[-1]
     assert chat == 52 and "09:00" in text and kw["reply_markup"]["inline_keyboard"][0][0]["text"] == "Ilovani ochish"
-    assert {"setMyCommands", "setChatMenuButton"} <= {m for m, _ in bot_name}
+    assert {"setMyCommands", "setChatMenuButton"} <= {m for m, _ in tg_calls}
 
 
 def test_access_stands_even_when_the_message_does_not_arrive(server, monkeypatch):
@@ -149,142 +135,29 @@ def test_access_stands_even_when_the_message_does_not_arrive(server, monkeypatch
     assert call(server, U(53))[1]["auth"] == "ok"
 
 
-# ------------------------------------------------------------- invitation link ---
-def test_an_invitation_link_lets_in_the_first_person_only(server, fresh_db):
-    r = invite(server, "economist", name="Vali Aliyev")
-    payload = r["link"].removeprefix("https://t.me/demo_bot?start=")
-    assert re.fullmatch(r"inv-[A-Za-z0-9_-]{32}", payload)          # Telegram allows 64 of these characters
-    assert "token" not in r and "password" not in r and r["until"]
-    a, = accounts(server)
-    assert (a["state"], a["has_password"], a["full_name"]) == ("pending", False, "Vali Aliyev") and a["invite_until"]
-    assert "invite_hash" not in a and payload[4:] not in str(index.q("select * from accounts"))   # only a hash is kept
-
-    start(81, r["link"], lang="ru")
-    to_person, to_admin = fresh_db[-2:]
-    assert to_person[0] == 81 and "Доступ открыт" in to_person[1]
-    assert to_admin[0] == OWNER and to_admin[1].split("\n") == [
-        "<b>Taklif qabul qilindi</b>", "Ism-familiya: Vali Aliyev", "Telegram: @user81", "Rol: Iqtisodchi"]
-    assert call(server, U(81))[1]["me"]["role"] == "economist"
-
-    start(82, r["link"])                                            # forwarded: too late
-    assert fresh_db[-1][0] == 82 and "Havola ishlamaydi" in fresh_db[-1][1]
-    assert call(server, U(82))[1]["auth"] == "login" and call(server, U(81))[1]["auth"] == "ok"
-    assert accounts(server)[0]["invite_until"] is None
-
-
-def test_the_owner_hears_about_a_link_of_a_former_admin(server, fresh_db):
-    adm = invite(server, "admin")
-    start(87, adm["link"])
-    mine, left = (call(server, U(87), "invite", {"role": "admin", "term": "0"})[1]["link"] for _ in range(2))
-    start(88, mine)
-    assert fresh_db[-1][0] == 87 and "Taklif qabul qilindi" in fresh_db[-1][1]     # who made it
-    call(server, U(OWNER), "block", {"id": adm["account"]["id"]})
-    start(89, left)
-    assert fresh_db[-1][0] == OWNER and "@user89" in fresh_db[-1][1] and "Rol: Admin" in fresh_db[-1][1]
-
-
-def test_an_old_or_made_up_link_opens_nothing(server, fresh_db):
-    r = invite(server)
-    index.q("update accounts set invite_until = now() - interval '1 minute'")
-    for link in (r["link"], "x?start=inv-" + "A" * 32, "x?start=inv-", "x?start=inv-" + "A" * 60):
-        start(83, link)
-        assert "Havola ishlamaydi" in fresh_db[-1][1], link
-    assert call(server, U(83))[1]["auth"] == "login"
-
-
-def test_a_new_link_replaces_the_old_one_and_the_person(server, fresh_db):
-    old = invite(server)
-    aid = old["account"]["id"]
-    new = call(server, U(OWNER), "relink", {"id": aid})[1]
-    start(84, old["link"])
-    assert call(server, U(84))[1]["auth"] == "login"
-    start(84, new["link"])
-    assert call(server, U(84))[1]["auth"] == "ok"
-
-    moved = call(server, U(OWNER), "relink", {"id": aid})[1]        # a new phone number
-    assert call(server, U(84))[1] == {"auth": "login", "lang": None, "request_open": False}   # no one-tap way back
-    start(85, moved["link"])
-    assert call(server, U(85))[1]["auth"] == "ok" and len(accounts(server)) == 1
-
-
-def test_a_new_link_also_replaces_a_password(server):
-    acc = admin_create(server)
-    creds = {"login": acc["account"]["login"], "password": acc["password"]}
-    link = call(server, U(OWNER), "relink", {"id": acc["account"]["id"]})[1]["link"]
-    assert call(server, U(86), "login", creds)[0] == 401
-    start(86, link)
-    assert call(server, U(86))[1]["auth"] == "ok"
-
-
-def test_a_new_link_works_only_as_long_as_the_account(server, fresh_db):
-    acc = invite(server)["account"]
-    index.q("update accounts set expires_at = now() + interval '2 days'")
-    soon = call(server, U(OWNER), "relink", {"id": acc["id"]})[1]
-    assert soon["until"] == accounts(server)[0]["expires_at"]       # not the usual seven days
-    index.q("update accounts set expires_at = now()")               # a link to it would let nobody in
-    assert call(server, U(OWNER), "relink", {"id": acc["id"]}) == (403, {"ok": False, "error": "expired"})
-
-
 def test_people_the_older_version_approved_need_no_password_either(server, fresh_db):
     """Their login was made for their Telegram account only, and they had not signed in yet."""
     acc = admin_create(server)["account"]
     index.q("update accounts set reserved_tg=94, quick_tg=null")
     index._SCHEMA_READY = False                                     # the new version starts
     assert call(server, U(94))[1]["quick"] == {"name": acc["login"], "role": "analyst"}
-    assert "quick" not in call(server, U(95))[1]
-    link = call(server, U(OWNER), "relink", {"id": acc["id"]})[1]["link"]
-    index._SCHEMA_READY = False
-    assert "quick" not in call(server, U(94))[1]                    # moved to somebody else's Telegram account
-    start(95, link)
-    assert call(server, U(95))[1]["auth"] == "ok"
+    assert "quick" not in call(server, U(95))[1]                    # and nobody else's
+    assert call(server, U(94), "quick")[0] == 200 and call(server, U(94))[1]["auth"] == "ok"
 
 
-def test_who_may_make_links(server, monkeypatch):
-    adm = invite(server, "admin")
-    start(87, adm["link"])
-    assert call(server, U(87), "relink", {"id": adm["account"]["id"]}) == (409, {"ok": False, "error": "self_link"})
-    assert call(server, U(87), "invite", {"role": "analyst", "term": "30"})[0] == 200
-    assert call(server, U(88), "invite", {"role": "analyst", "term": "30"})[0] == 403
-    assert call(server, U(OWNER), "invite", {"role": "boss", "term": "30"})[0] == 400
-    assert call(server, U(OWNER), "relink", {"id": 999})[0] == 404
-    call(server, U(OWNER), "block", {"id": adm["account"]["id"]})
-    assert call(server, U(OWNER), "relink", {"id": adm["account"]["id"]})[1]["error"] == "blocked"
-
-    def offline(*a, **k):
-        raise index.botsetup.TgError("offline")
-    monkeypatch.setattr(index, "tg", offline)
-    monkeypatch.setattr(index, "_BOT_NAME", None)
-    n = len(accounts(server))
-    assert call(server, U(OWNER), "invite", {"role": "analyst", "term": "30"})[1]["error"] == "tg_unavailable"
-    assert len(accounts(server)) == n                               # nothing half-made
-
-
-def test_opening_a_link_while_signed_in_does_not_use_it_up(server, fresh_db):
-    r = invite(server)
-    start(OWNER, r["link"])                                         # the admin tries their own link
-    assert fresh_db[-1][0] == OWNER and "allaqachon kirgansiz" in fresh_db[-1][1]
-    start(90, invite(server)["link"])
-    start(90, r["link"])
-    assert "allaqachon kirgansiz" in fresh_db[-1][1]
-    start(91, r["link"])
-    assert call(server, U(91))[1]["auth"] == "ok"
-
-
-def test_a_blocked_person_cannot_come_back_through_a_link(server, fresh_db):
-    first = invite(server)
-    start(92, first["link"])
-    call(server, U(OWNER), "block", {"id": first["account"]["id"]})
-    second = invite(server)
-    start(92, second["link"])
-    assert "Hisob bloklangan" in fresh_db[-1][1] and call(server, U(92))[1]["auth"] == "blocked"
-    start(93, second["link"])                                       # still good for the one it was meant for
-    assert call(server, U(93))[1]["auth"] == "ok"
-    call(server, U(OWNER), "block", {"id": invite(server)["account"]["id"]})   # and a blocked invitation is no way in
+def test_a_new_telegram_account_asks_again(server):
+    assert grant(server, ask(server, 84), "economist")[0] == 200
+    old, = accounts(server)
+    assert call(server, U(85))[1]["auth"] == "login"                # a new phone number: nothing carries over by itself
+    assert grant(server, ask(server, 85), "economist")[0] == 200
+    assert call(server, U(OWNER), "delete", {"id": old["id"]})[0] == 200
+    assert call(server, U(85))[1]["auth"] == "ok" and call(server, U(84))[1]["auth"] == "login"
+    assert "quick" not in call(server, U(84))[1]
 
 
 # --------------------------------------------------------------- one tap back ---
 def test_one_tap_back_after_signing_out(server):
-    start(95, invite(server, name="Olim Karimov")["link"])
+    assert grant(server, ask(server, 95, name="Olim Karimov"))[0] == 200
     assert call(server, U(95), "logout")[0] == 200
     r = call(server, U(95))[1]
     assert r["auth"] == "login" and r["quick"] == {"name": "Olim Karimov", "role": "analyst"}
@@ -299,7 +172,7 @@ def test_one_tap_back_after_signing_out(server):
     assert call(server, U(97), "quick")[0] == 200
 
 
-@pytest.mark.parametrize("change", ["reset", "block", "delete", "expire", "relink", "moved"])
+@pytest.mark.parametrize("change", ["reset", "block", "delete", "expire", "moved"])
 def test_the_way_back_closes_when_the_admin_says_so(server, change):
     acc = admin_create(server)
     aid, creds = acc["account"]["id"], {"login": acc["account"]["login"], "password": acc["password"]}
@@ -343,10 +216,10 @@ def test_the_chat_says_what_to_do_next(server, fresh_db):
     assert fresh_db[-1][2]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "me:in"
 
 
-def test_choosing_a_language_after_a_link(server, fresh_db, monkeypatch):
+def test_choosing_a_language_once_let_in(server, fresh_db, monkeypatch):
     edits = []
     monkeypatch.setattr(index, "edit", lambda chat, mid, text, kb=None: edits.append(text))
-    start(102, invite(server)["link"])
+    grant(server, ask(server, 102))
     index.handle_update(press(102, "lang:ask"))
     assert [r[0]["callback_data"] for r in fresh_db[-1][2]["reply_markup"]["inline_keyboard"]] == ["lang:uz:p", "lang:ru:p", "lang:en:p"]
     index.handle_update(press(102, "lang:ru:p"))
