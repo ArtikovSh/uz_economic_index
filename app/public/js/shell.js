@@ -64,7 +64,7 @@ export function openShell(root, nav, state, { go, redraw, gone }) {
     haptic();
     const site = inTelegram && state.data.web;               // the address of the browser version, when it is on
     const row = (attr, ic, label, more = '') => `<button ${attr}><span class="ic">${icon(ic, 18)}</span><span>${esc(label)}${more ? `<small>${esc(more)}</small>` : ''}</span></button>`;
-    openSheet(root, name || t('dash.account'), `
+    openSheet(root, name || me.login || t('dash.account'), `
       <dl class="kv"><div><dt>${esc(t('admin.role'))}</dt><dd>${esc(t('roles.' + me.role))}</dd></div>
         <div><dt>${esc(t('admin.f.valid'))}</dt><dd>${esc(validity(me))}</dd></div></dl>
       ${me.can_view ? viewPicker(me.role) : ''}

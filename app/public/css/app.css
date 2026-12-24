@@ -493,13 +493,14 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .tabbar button { background: none; border: 0; color: var(--muted); font-size: 11px; font-weight: 500; display: flex;
   flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; }
 .tabbar button[aria-current="page"] { color: var(--primary); }
+.tabbar button[aria-current="page"] svg { stroke-width: 1.9; }
 .app-shell > .admin + .tabbar { display: none; }      /* on a phone the admin panel has its own way back */
 
 /* what only a wide screen shows: shell.js, the period bar on the topics page, the chosen order of the news */
 .side-brand, .side-foot, .tabbar .wide, .icon-btn .lbl, .view-topics > .periods, .view-topics > .prow { display: none; }
 
 /* a mouse shows what can be pressed */
-@media (hover: hover) {
+@media (hover: hover) and (min-width: 600px) {
   .btn.primary:not(:disabled):hover { filter: brightness(1.1); }
   .btn.secondary:not(:disabled):hover, .icon-btn:not(:disabled):not(.ghost):hover, .pick-btn:hover, .date-btn:hover, .pick-row:hover {
     border-color: var(--primary); }

@@ -43,27 +43,33 @@ export function showing(path, params = {}, title = '') {
   if (hash !== was) {
     if (up && state.from === hash) { own += 1; history.back(); }       // the page they came from is one step behind
     else if (up || first || pageOf(hash) === pageOf(was)) write('replaceState', hash, { ...state, n: at });
-    else { at += 1; write('pushState', hash, { n: at, from: was }); }
+    else { at += 1; depth[at] = 0; write('pushState', hash, { n: at, from: was }); }
   }
   if (first && depth[at]) scrollBack();
 }
 
 if (!inTelegram) {
   history.scrollRestoration = 'manual';                 // the pages are drawn here, later than a browser would scroll
-  at = (history.state && history.state.n) || 0;
-  depth[at] = (history.state && history.state.y) || 0;  // after a refresh
+  if (history.state && history.state.n >= 0) {          // a refresh: the pages before it keep their places too
+    at = history.state.n;
+    try { Object.assign(depth, JSON.parse(sessionStorage.getItem('uzei.scroll'))); } catch (e) { /* storage blocked */ }
+  }
   write('replaceState', location.hash, { ...history.state, n: at });
   addEventListener('scroll', (e) => {
     const el = e.target === document ? document.scrollingElement : e.target;
     if (el === scroller()) depth[at] = el.scrollTop;
   }, { capture: true, passive: true });
-  addEventListener('pagehide', () => write('replaceState', location.hash, { ...history.state, y: Math.round(depth[at] || 0) }));
+  const keep = () => {
+    try { sessionStorage.setItem('uzei.scroll', JSON.stringify(depth)); } catch (e) { /* storage blocked */ }
+  };
+  addEventListener('pagehide', keep);
+  document.addEventListener('visibilitychange', keep);  // a phone may drop a hidden tab without a pagehide
   addEventListener('popstate', (e) => {
     const to = e.state && e.state.n >= 0 ? e.state.n : at + 1;     // an address typed by hand has no place yet
     if (own) { own -= 1; at = to; return scrollBack(); }
     if (closeOpenSheet()) { own += 1; return history.go(at - to); }    // Back closes a sheet and stays on the page
     at = to;
-    if (!e.state) write('replaceState', location.hash, { n: at });
+    if (!e.state) { depth[at] = 0; write('replaceState', location.hash, { n: at }); }
     if (!inCharge) return;                               // still signing in: the address waits
     arriving = true;
     if (inCharge(route()) === false) openOther();
