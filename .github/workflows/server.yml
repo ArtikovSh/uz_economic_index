@@ -7,8 +7,8 @@ name: server
 # (deploy/cutover.sh): Telegram's webhook and the menu button. Without "cutover" it never touches Telegram.
 # It also installs the pipeline (deploy/job.py, run by history / uz-economic-index / check),
 # sends its secrets, puts the archive on the server the first time, and turns the daily
-# collection timer on or off after the variable DAILY_COLLECTION, and signing in from a plain
-# browser after the variable WEB_LOGIN.
+# collection timer on or off after the variable DAILY_COLLECTION. With "web_login" on or off it
+# switches the web version (signing in from a plain browser); the server remembers it.
 #
 # Secrets: SERVER_HOST (the server's IP), SERVER_SSH_KEY (private key whose public half is
 # deploy/authorized_keys, put on the server once through the provider's console).
@@ -26,6 +26,11 @@ on:
         description: "Move the bot here: last copy from Supabase, then Telegram's webhook and the menu button (deploy/cutover.sh)"
         type: boolean
         default: false
+      web_login:
+        description: "The web version: people sign in from a plain browser too (keep = as it is now)"
+        type: choice
+        options: ['keep', 'on', 'off']
+        default: 'keep'
       show_log:
         description: "Also show the server's state and the app's recent log on the run page"
         type: boolean
@@ -136,7 +141,7 @@ jobs:
       - name: Install or update
         env:
           DAILY: ${{ vars.DAILY_COLLECTION == 'on' && 'on' || 'off' }}
-          WEB_LOGIN: ${{ vars.WEB_LOGIN == 'on' && 'on' || 'off' }}
+          WEB_LOGIN: ${{ inputs.web_login }}
         run: ssh root@"$HOST" "DOMAIN=$DOMAIN ALIASES=$ALIASES REL=$REL DAILY=$DAILY WEB_LOGIN=$WEB_LOGIN bash /opt/uzei/releases/$REL/deploy/setup.sh"
 
       # The archive (data/) lives on the server from now on; the repository only gets copies
@@ -174,6 +179,18 @@ jobs:
           done
           if [ "$API" = 200 ] && [ "$PAGE" = 200 ]; then
             echo "::notice::https://$DOMAIN is up: Mini App page $PAGE, API with database $API"
+            # what a plain browser is told; when the web version is on, it must also get a QR code
+            WEB=$(curl -s --max-time 20 -H 'X-ESM-Web: 1' "https://$DOMAIN/api/index" || true)
+            case "$WEB" in
+              *web_login*)
+                CODE=$(curl -s --max-time 20 -X POST -H 'X-ESM-Web: 1' -H 'Content-Type: application/json' -d '{}' "https://$DOMAIN/api/index?web=begin" || true)
+                if ! grep -q '"ok": true.*"path"' <<< "$CODE"; then
+                  echo "::error::The web version is on, but a browser gets no QR code"; exit 1
+                fi
+                echo "::notice::The web version is on: a browser gets the sign-in page with a QR code" ;;
+              *web_off*) echo "::notice::The web version is off" ;;
+              *) echo "::error::A plain browser gets an unexpected answer from https://$DOMAIN/api/index"; exit 1 ;;
+            esac
             exit 0
           fi
           port() { if timeout 10 bash -c "</dev/tcp/$HOST/$1" 2>/dev/null; then echo open; else echo closed; fi; }

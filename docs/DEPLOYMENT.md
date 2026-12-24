@@ -168,9 +168,9 @@ chiqmaydi.
   10 ta xato — 30 daqiqa blok. Parol log'ga yozilmaydi.
 
 **Veb versiya** — xuddi shu ilova oddiy brauzerda, o'z serverimiz manzilida (`https://esm.pul-kredit.uz`).
-Repo o'zgaruvchisi `WEB_LOGIN` = `on` bo'lsa ishlaydi (GitHub → *Settings → Secrets and variables →
-Actions → Variables*); o'zgaruvchini o'zgartirgach `server` workflow'ini bir marta yurgizing. O'chiq
-paytda sayt faqat «Ilovani Telegram ichida oching» deydi, Mini App esa o'zgarishsiz ishlayveradi.
+Yoqish yoki o'chirish: GitHub → *Actions → server → Run workflow* → `web_login` = `on` yoki `off`. Server
+buni eslab qoladi, keyingi o'rnatishlarda (`keep`) o'zgarmaydi. O'chiq paytda sayt faqat «Ilovani Telegram
+ichida oching» deydi, Mini App esa har ikki holatda bir xil ishlayveradi.
 
 - **Kirish** (`app/api/_web.py`): sahifa QR kod, tugma va ikki xonali raqam ko'rsatadi. Odam kodni
   telefonida ochib *START* ni bosadi, bot uchta raqamdan qaysi biri saytda turganini so'raydi, to'g'risi

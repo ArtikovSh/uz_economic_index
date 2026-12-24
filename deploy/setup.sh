@@ -11,7 +11,8 @@
 # The pipeline runs here too (deploy/job.py, started by deploy/job_start.sh): its own Python
 # environment, the archive in /var/lib/uzei/work and the daily collection timer (on only when
 # DAILY=on, the repository variable DAILY_COLLECTION).
-# WEB_LOGIN=on (the repository variable of the same name) also lets people in from a plain browser.
+# WEB_LOGIN=on or off (the workflow's web_login) switches the web version: signing in from a plain
+# browser. Anything else leaves it as it was; it is off at first.
 set -euo pipefail
 
 DOMAIN=${DOMAIN:?DOMAIN is required}
@@ -105,6 +106,9 @@ if [ ! -f /etc/uzei/generated.env ]; then      # made once, kept across updates
     > /etc/uzei/generated.env
   umask 022
 fi
+# The web version stays as it was switched last (/etc/uzei/web_login)
+case "${WEB_LOGIN:-}" in on|off) echo "$WEB_LOGIN" > /etc/uzei/web_login ;; esac
+WEB_LOGIN=$(cat /etc/uzei/web_login 2>/dev/null || echo off)
 # The pipeline (GitHub Actions) reaches the database through an SSH tunnel to 127.0.0.1:5432,
 # where PostgreSQL asks for a password; deploy/db_route.sh reads it over SSH. Not open outside.
 [ -f /etc/uzei/db_password ] || (umask 077; openssl rand -hex 24 > /etc/uzei/db_password)
@@ -114,7 +118,7 @@ printf "alter role uzei password '%s';\n" "$(cat /etc/uzei/db_password)" | sudo 
   cat /etc/uzei/secrets.env /etc/uzei/generated.env
   echo "DATABASE_URL=postgresql:///uzei?host=/var/run/postgresql"
   echo "WEBAPP_URL=https://$DOMAIN/"
-  if [ "${WEB_LOGIN:-}" = on ]; then echo "WEB_LOGIN=on"; else echo "WEB_LOGIN=off"; fi
+  echo "WEB_LOGIN=$WEB_LOGIN"
 } > /etc/uzei/app.env.new
 chown root:uzei /etc/uzei/app.env.new && chmod 640 /etc/uzei/app.env.new
 mv /etc/uzei/app.env.new /etc/uzei/app.env
@@ -184,11 +188,7 @@ else
   systemctl disable --now uzei-daily.timer >/dev/null 2>&1 || true
   note "Daily collection is off (repository variable DAILY_COLLECTION is not 'on')"
 fi
-if [ "${WEB_LOGIN:-}" = on ]; then
-  note "Signing in from a browser is on (https://$DOMAIN)"
-else
-  note "Signing in from a browser is off (repository variable WEB_LOGIN is not 'on')"
-fi
+note "The web version (signing in from a browser) is $WEB_LOGIN"
 
 # Caddy runs as the user "caddy" and must be able to write its access log. The check runs as
 # that user too: run as root it would create the log file owned by root, and Caddy would then

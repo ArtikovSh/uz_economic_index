@@ -25,7 +25,12 @@ export function route() {
   return { path: parts, q: new URLSearchParams(query || '') };
 }
 
-export const follow = (open) => { inCharge = inTelegram ? null : open; };
+/** The screen that opens addresses from now on; null while signing in. */
+export function follow(open) {
+  if (inTelegram) return;
+  inCharge = open;
+  if (!open) document.title = BRAND;
+}
 export const onOther = (open) => { openOther = open; };
 export const arrive = () => { arriving = true; };
 export const goUp = () => { goingUp = true; };
