@@ -1,6 +1,8 @@
 // Admin panel: users (an account page per user; a new one by hand gets a login and a password), requests (letting a
 // person in takes a role and a term, nothing to type for them), channels.
 import { api, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast, validity } from './lib.js';
+import { follow, goUp, showing } from './route.js';
+import { openShell } from './shell.js';
 
 const ROLES = ['economist', 'admin', 'leader'];
 const TERMS = ['30', '90', '0'];
@@ -30,20 +32,33 @@ export function renderAdmin(root, nav, state, opts = {}) {
   // the open form: kept outside the markup so a re-render does not lose what was typed
   let form = null;
   let loginCheck = { value: '', status: '' }, checkSeq = 0, checkTimer = null;
+  let want = opts.asked || null;      // the page an address asks for (browser): it waits for the data
 
-  const back = () => {
-    haptic();
-    if (page) { page = null; form = null; draw(); window.scrollTo(0, 0); }
-    else if (changed) nav.reload();                    // the dashboard loads the new channels and users
-    else nav.go('dashboard');
+  const leave = (tab) => {
+    if (changed) nav.reload({ home: true, tab });      // the dashboard loads the new channels and users
+    else nav.go('dashboard', { tab });
   };
+  const back = () => {
+    haptic(); goUp();
+    if (page) { page = null; form = null; draw(); window.scrollTo(0, 0); } else leave();
+  };
+  let main = null;
+  const shell = openShell(root, nav, state, {
+    go(section) {
+      if (section !== 'admin') { haptic(); leave(section); }
+      else if (page) back();
+    },
+    redraw: () => draw(),
+    gone: () => clearTimeout(checkTimer),
+  });
   setBack(back);
 
   async function load() {
     let r = null;
     try { r = await api('admin'); } catch (e) { r = null; }
     if (r && r.ok) { data = r; error = ''; } else { error = errorText(r); }
-    if (page && page.type === 'account' && data && !account(page.id)) page = null;
+    if (data && want) { take(want); want = null; }
+    if (page && page.type === 'account' && data && !account(page.id)) { page = null; goUp(); }
     draw();
   }
   async function act(action, body) {
@@ -57,6 +72,19 @@ export function renderAdmin(root, nav, state, opts = {}) {
   const account = (id) => ((data && data.accounts) || []).find((a) => String(a.id) === String(id));
   /** What an account is called: without a password its login is only a number, so it goes by the person's name. */
   const nameOf = (a) => (a.has_password ? '' : a.full_name || a.tg_name || '');
+  /** The address of what is on screen, and the way back from an address. */
+  function address() {
+    if (page && page.type === 'account') return ['admin', 'users', String(page.id)];
+    if (page && page.type === 'grant') return ['admin', 'requests', String(page.request.id)];
+    return page ? ['admin', 'new'] : view === 'users' ? ['admin'] : ['admin', view];
+  }
+  function take({ path: [, section, id] }) {
+    view = ['requests', 'channels'].includes(section) ? section : 'users';
+    page = null; form = null;
+    if (section === 'new') startCreate();
+    else if (section === 'users' && account(id)) startAccount(id);
+    else if (section === 'requests' && findReq(id)) startGrant(findReq(id));
+  }
   const findReq = (id) => ((data && data.requests) || []).find((r) => String(r.id) === String(id));
 
   // ------------------------------------------------------------ pieces ----
@@ -114,12 +142,12 @@ export function renderAdmin(root, nav, state, opts = {}) {
     const fx = data && key !== lastKey ? ' fade' : '';
     if (data) lastKey = key;
     if (!data) {
-      root.innerHTML = `<main class="screen admin">${topbar(t('admin.title'))}
+      main = shell.page('admin', 'screen admin top', `${topbar(t('admin.title'))}
         ${error ? `<p class="form-error" role="alert">${esc(error)}</p><button class="btn primary" id="reload">${esc(t('retry'))}</button>`
-                : '<div class="boot"><span class="spinner"></span></div>'}</main>`;
+                : '<div class="boot"><span class="spinner"></span></div>'}`);
       return bind();
     }
-    const pw = root.querySelector('#pw');
+    const pw = main.querySelector('#pw');
     if (pw && form) form.pw = pw.value;                   // the password lives only in the DOM and here
     let body;
     if (page && page.type === 'create') body = createHTML();
@@ -128,9 +156,10 @@ export function renderAdmin(root, nav, state, opts = {}) {
     else if (page && page.type === 'result') body = `${topbar(t('admin.newUser'))}${credsHTML(page.result)}
       <button class="btn secondary" id="doneBtn" style="margin-top:12px">${esc(t('admin.doneBtn'))}</button>`;
     else body = tabsHTML();
-    root.innerHTML = `<main class="screen admin${fx}">${body}</main>`;
+    main = shell.page('admin', `screen admin ${page ? 'pg-' + page.type : 'top'}${fx}`, body);
     bind();
     if (fx) window.scrollTo(0, 0);
+    showing(address(), {}, t('admin.title'));
   }
 
   function tabsHTML() {
@@ -149,7 +178,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
     return `
       <div class="stats">${STATES.map((s) => `<div class="stat"><span>${esc(t('admin.stats.' + s))}</span><b>${c[s] || 0}</b></div>`).join('')}</div>
       <button class="btn primary" id="newUser">${icon('plus', 18, 2)}${esc(t('admin.newUser'))}</button>
-      <section class="card users" aria-label="${esc(t('admin.list'))}">
+      <section class="card users table" aria-label="${esc(t('admin.list'))}">
         ${accounts.length ? accounts.map((a) => {
           const name = nameOf(a), more = (name ? a.organization : a.full_name) || (a.tg_username ? '@' + a.tg_username : '');
           return `
@@ -157,9 +186,9 @@ export function renderAdmin(root, nav, state, opts = {}) {
             <span class="avatar">${esc(initials(name || a.login))}</span>
             <span class="who">
               <span class="line1">${name ? `<b>${esc(name)}</b>` : `<span class="mono">${esc(a.login)}</span>`}${statePill(a.state)}</span>
-              ${more ? `<span class="line2">${esc(more)}</span>` : ''}
-              <span class="line2">${esc(t('roles.' + a.role))}</span>
-              <span class="line2">${esc(validity(a))}</span>
+              ${more ? `<span class="line2 c2">${esc(more)}</span>` : ''}
+              <span class="line2 c3">${esc(t('roles.' + a.role))}</span>
+              <span class="line2 c4">${esc(validity(a))}</span>
             </span>
             <span class="chev">${icon('chevronRight', 18)}</span>
           </button>`;
@@ -174,7 +203,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
       : `<button class="btn primary small" data-grant="${r.id}">${esc(t('admin.approve'))}</button>`);
     return `
       <section class="card stack" aria-label="${esc(t('admin.tabRequests'))}">
-        ${reqs.length ? `<div>${reqs.map((r) => `
+        ${reqs.length ? `<div class="reqs">${reqs.map((r) => `
           <div class="req">
             <b class="who">${esc(r.full_name)}</b>
             ${factsHTML([...requester(r),
@@ -213,15 +242,15 @@ export function renderAdmin(root, nav, state, opts = {}) {
             ${busy ? '<span class="spinner sm"></span>' : esc(t('admin.chanAddBtn'))}</button>
         </form>
       </section>
-      <section class="card users" aria-label="${esc(t('admin.tabChannels'))}">
+      <section class="card users table" aria-label="${esc(t('admin.tabChannels'))}">
         ${list.map((c) => `
           <div class="user">
             <span class="avatar">${esc((c.display || c.handle.slice(1)).charAt(0).toUpperCase())}</span>
             <span class="who">
               <span class="line1"><b>${esc(c.display || c.title || c.handle)}</b>
                 <span class="pill ${c.active ? 'active' : 'expired'}"><span class="dot"></span>${esc(t(c.active ? 'admin.chanActive' : 'admin.chanPaused'))}</span></span>
-              <span class="line2 mono">${esc(c.handle)}</span>
-              <span class="line2">${esc(t('admin.chanSince', { d: fmtDate(c.changed_at || c.added_at) }))}</span>
+              <span class="line2 mono c2">${esc(c.handle)}</span>
+              <span class="line2 c4">${esc(t('admin.chanSince', { d: fmtDate(c.changed_at || c.added_at) }))}</span>
             </span>
             <button class="icon-btn ghost" data-chan="${esc(c.handle)}" aria-label="${esc(c.title || c.handle)}">${icon('more', 18)}</button>
           </div>`).join('')}
@@ -329,9 +358,9 @@ export function renderAdmin(root, nav, state, opts = {}) {
   const formLogin = () => (form.loginMode === 'manual' ? form.login : ((data.next_login || {})[form.role] || ''));
 
   function checkPassword() {
-    const rules = root.querySelector('#pwRules');
+    const rules = main.querySelector('#pwRules');
     if (!rules) return true;
-    const pw = root.querySelector('#pw').value;
+    const pw = main.querySelector('#pw').value;
     const login = page.type === 'account' ? account(page.id).login : formLogin();
     const bad = passwordProblems(pw, login);
     rules.querySelectorAll('li').forEach((li) => {
@@ -339,14 +368,14 @@ export function renderAdmin(root, nav, state, opts = {}) {
       li.className = pw ? (ok ? 'ok' : 'bad') : '';
       li.querySelector('svg').outerHTML = icon(pw && !ok ? 'close' : 'check', 14, 2.2);
     });
-    const hint = root.querySelector('#pwHint');
+    const hint = main.querySelector('#pwHint');
     hint.className = 'hint' + (pw ? (bad.length ? ' bad' : ' ok') : '');
     hint.textContent = pw ? t(bad.length ? 'admin.pwInvalid' : 'admin.pwValid') : '';
     return !!pw && !bad.length;
   }
 
   function showLogin() {
-    const hint = root.querySelector('#loginHint');
+    const hint = main.querySelector('#loginHint');
     if (!hint) return true;
     const v = form.login;
     let cls = '', text = '';
@@ -378,32 +407,29 @@ export function renderAdmin(root, nav, state, opts = {}) {
   }
 
   function refreshSubmit() {
-    const btn = root.querySelector('#submit');
+    const btn = main.querySelector('#submit');
     if (btn) {
       const loginOk = form.loginMode === 'auto' || showLogin();
       const pwOk = form.pwMode === 'auto' || checkPassword();
       btn.disabled = busy || !loginOk || !pwOk;
     }
-    const conf = root.querySelector('#confirm');
+    const conf = main.querySelector('#confirm');
     if (conf && page && page.action === 'password') conf.disabled = busy || (form.pwMode === 'manual' && !checkPassword());
     if (conf && page && page.action === 'role') conf.disabled = busy || form.role === account(page.id).role;
   }
 
   // -------------------------------------------------------------- open ----
-  function openCreate() {
+  function startCreate() {
     form = { role: 'economist', term: '30', loginMode: 'auto', pwMode: 'auto', login: '', pw: '', showPw: false };
     page = { type: 'create' };
-    draw();
   }
-  function openGrant(request) {
+  function startGrant(request) {
     form = { role: (request.account || {}).role || 'economist', term: '30' };
     page = { type: 'grant', request };
-    draw();
   }
-  function openAccount(id) {
+  function startAccount(id) {
     page = { type: 'account', id, action: null };
     form = { term: '30', pwMode: 'auto', pw: '', showPw: false };
-    draw();
   }
   function closeRequest(rq) {
     const close = openSheet(document.body, rq.full_name, `
@@ -479,19 +505,19 @@ export function renderAdmin(root, nav, state, opts = {}) {
 
   // -------------------------------------------------------------- bind ----
   function bind() {
-    const $ = (s) => root.querySelector(s);
-    const on = (sel, fn) => root.querySelectorAll(sel).forEach((el) => el.addEventListener('click', (e) => fn(el, e)));
+    const $ = (s) => main.querySelector(s);
+    const on = (sel, fn) => main.querySelectorAll(sel).forEach((el) => el.addEventListener('click', (e) => fn(el, e)));
     if ($('#back')) $('#back').addEventListener('click', back);
     if ($('#reload')) $('#reload').addEventListener('click', () => { haptic(); error = ''; draw(); load(); });
     on('[data-view]', (el) => { haptic(); view = el.dataset.view; draw(); });
     on('[data-copy]', (el) => copy(el.dataset.copy));
-    if ($('#newUser')) $('#newUser').addEventListener('click', () => { haptic(); openCreate(); });
-    on('[data-acc]', (el) => { haptic(); openAccount(el.dataset.acc); });
-    on('[data-open-acc]', (el) => { haptic(); openAccount(el.dataset.openAcc); });
-    on('[data-grant]', (el) => { haptic(); openGrant(findReq(el.dataset.grant)); });
+    if ($('#newUser')) $('#newUser').addEventListener('click', () => { haptic(); startCreate(); draw(); });
+    on('[data-acc]', (el) => { haptic(); startAccount(el.dataset.acc); draw(); });
+    on('[data-open-acc]', (el) => { haptic(); startAccount(el.dataset.openAcc); draw(); });
+    on('[data-grant]', (el) => { haptic(); startGrant(findReq(el.dataset.grant)); draw(); });
     on('[data-close-req]', (el) => { haptic(); closeRequest(findReq(el.dataset.closeReq)); });
     on('[data-write]', (el) => { haptic(); openTelegram('https://t.me/' + el.dataset.write); });
-    if ($('#doneBtn')) $('#doneBtn').addEventListener('click', () => { haptic(); page = null; form = null; view = 'users'; draw(); });
+    if ($('#doneBtn')) $('#doneBtn').addEventListener('click', () => { haptic(); goUp(); page = null; form = null; view = 'users'; draw(); });
 
     // channels
     if ($('#chanForm')) $('#chanForm').addEventListener('submit', async (e) => {
@@ -541,7 +567,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
       if (!r) return draw();
       haptic('success');
       if (r.delivered) toast(t('admin.granted')); else toast(t('admin.grantedQuiet'), 5000);
-      page = null; form = null; view = 'requests';
+      goUp(); page = null; form = null; view = 'requests';
       load();
     });
     if ($('#submit')) $('#submit').addEventListener('click', async () => {
@@ -579,13 +605,21 @@ export function renderAdmin(root, nav, state, opts = {}) {
       busy = false;
       if (!r) return draw();
       haptic('success');
-      if (what === 'delete') { page = null; form = null; toast(t('admin.removed')); draw(); return load(); }
+      if (what === 'delete') { goUp(); page = null; form = null; toast(t('admin.removed')); draw(); return load(); }
       if (what === 'password') page.result = { title: t('admin.newPassword'), login: r.account.login, password: r.password, note: t('admin.resetNote') };
       else { page.action = null; toast(t('admin.done')); }
       draw(); load();
     });
   }
 
+  follow((asked) => {                                  // Back, Forward or an address typed by hand
+    if (asked.path[0] !== 'admin') {
+      if (changed) nav.reload();
+      return changed;
+    }
+    if (data) { take(asked); draw(); } else want = asked;
+    return true;
+  });
   draw();
   load();
 }

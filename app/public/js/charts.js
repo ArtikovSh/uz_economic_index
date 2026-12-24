@@ -58,7 +58,7 @@ function gaps(slots, x, slotW, h) {
 
 /** Dinamika: EAI line over the slots, then ESI bars with the period ticks. */
 export function dynamics(slots, width, labels) {
-  const W = Math.max(240, Math.round(width)), plot = W - 34, n = slots.length;
+  const W = Math.max(240, Math.round(width)), big = W >= 640, n = slots.length, plot = W - (big ? 40 : 34);
   const slotW = plot / n, x = (i) => slotW * (i + 0.5);
   const eai = slots.map((s) => s.eai), esi = slots.map((s) => s.esi);
   const ev = eai.filter((v) => v != null);
@@ -68,7 +68,7 @@ export function dynamics(slots, width, labels) {
   const st = step(Math.max(hi - lo, 4), 4);
   lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
   if (hi - lo < 2 * st) hi = lo + 2 * st;
-  const H1 = 112, yE = (v) => 10 + (hi - v) / (hi - lo) * 92;
+  const H1 = big ? 160 : 112, yE = (v) => 10 + (hi - v) / (hi - lo) * (H1 - 20);
   let path = '', pen = false;
   eai.forEach((v, i) => {
     if (v == null) { pen = false; return; }
@@ -80,21 +80,23 @@ export function dynamics(slots, width, labels) {
     <line x1="0" x2="${f1(plot)}" y1="${f1(yE(v))}" y2="${f1(yE(v))}" class="c-line" ${k < 2 ? 'stroke-dasharray="2 4"' : ''}/>
     <text x="${W}" y="${f1(yE(v) + 4)}" text-anchor="end" class="c-txt">${esc(num(v, Number.isInteger(v) ? 0 : 1))}%</text>`).join('');
 
-  // ESI: symmetric scale when both signs occur
+  // ESI: symmetric scale when both signs occur; A is the height of the bars' area, the dates are under it
+  const H2 = big ? 128 : 92, A = H2 - 18;
   const sv = esi.filter((v) => v != null), m = Math.max(10, ...sv.map(Math.abs));
   const top = step(m, 1);
   const both = sv.some((v) => v < 0) && sv.some((v) => v > 0), down = !both && sv.every((v) => v <= 0);
-  const zero = both ? 37 : down ? 6 : 68, room = both ? 30 : 60;
+  const zero = both ? A / 2 : down ? 6 : A - 6, room = both ? A / 2 - 7 : A - 14;
   const yS = (v) => zero - v / top * room;
   const marks = both ? [top, 0, -top] : down ? [0, -top] : [top, 0];
   const grid2 = marks.map((v) => `
     <line x1="0" x2="${f1(plot)}" y1="${f1(yS(v))}" y2="${f1(yS(v))}" class="${v === 0 ? 'c-axis' : 'c-line'}" ${v === 0 ? '' : 'stroke-dasharray="2 4"'}/>
     <text x="${W}" y="${f1(yS(v) + 4)}" text-anchor="end" class="c-txt">${esc(signed(v))}</text>`).join('');
-  const bw = Math.max(2, Math.min(8, slotW * 0.6));
-  const ticks = [...new Set([0, 1, 2, 3, 4].map((k) => Math.round(k * (n - 1) / 4)))].map((i) => {
+  const bw = Math.max(2, Math.min(big ? 16 : 8, slotW * 0.6));
+  const parts = Math.max(1, Math.min(n - 1, big ? 8 : 4));
+  const ticks = [...new Set(Array.from({ length: parts + 1 }, (_, k) => Math.round(k * (n - 1) / parts)))].map((i) => {
     const anchor = n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     const tx = anchor === 'start' ? x(i) - slotW / 2 : anchor === 'end' ? x(i) + slotW / 2 : x(i);
-    return `<text x="${f1(Math.max(0, tx))}" y="88" text-anchor="${anchor}" class="c-txt">${esc(tick(slots[i]))}</text>`;
+    return `<text x="${f1(Math.max(0, tx))}" y="${H2 - 4}" text-anchor="${anchor}" class="c-txt">${esc(tick(slots[i]))}</text>`;
   }).join('');
 
   const ey = eai.map((v) => (v == null ? '' : f1(yE(v)))).join(',');
@@ -105,8 +107,8 @@ export function dynamics(slots, width, labels) {
     <path d="${path}" fill="none" class="c-eai" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     ${lastI != null ? `<circle cx="${f1(x(lastI))}" cy="${f1(yE(eai[lastI]))}" r="4" class="c-dot"/>` : ''}
   </svg>
-  <svg width="${W}" height="92" viewBox="0 0 ${W} 92" role="img" aria-label="${esc(labels.esi)}" class="chart">
-    ${gaps(slots, x, slotW, 74)}${grid2}${bars(esi, x, bw, zero, room / top)}${ticks}
+  <svg width="${W}" height="${H2}" viewBox="0 0 ${W} ${H2}" role="img" aria-label="${esc(labels.esi)}" class="chart">
+    ${gaps(slots, x, slotW, A)}${grid2}${bars(esi, x, bw, zero, room / top)}${ticks}
   </svg>
   </div>`;
 }

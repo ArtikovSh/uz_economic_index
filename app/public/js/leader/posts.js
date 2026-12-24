@@ -56,6 +56,7 @@ export function mountPosts(ctx) {
   };
   async function load(reset) {
     if (!reset && P.loading) return;
+    ctx.mark();                                        // the tone and the order are in the address too
     const mine = ++seq, oldLength = reset ? 0 : P.items.length;
     if (reset) { list.style.minHeight = list.offsetHeight + 'px'; P.items = []; P.total = null; smoothTop(); }
     P.loading = true; P.error = ''; renderList(oldLength);

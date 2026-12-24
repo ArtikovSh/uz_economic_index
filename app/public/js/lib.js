@@ -53,6 +53,7 @@ const PATHS = {
   edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
   play: '<path d="M7 5l12 7-12 7V5Z"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/>',
   book: '<path d="M5 4h13v14H7a2 2 0 0 0-2 2V4Z"/><path d="M5 20a2 2 0 0 1 2-2h11v3H7a2 2 0 0 1-2-1Z"/>',
 };
 export const icon = (name, size = 20, width = 1.8) =>
@@ -147,7 +148,7 @@ const D = {
     },
     roles: { economist: 'Iqtisodchi', admin: 'Admin', leader: 'Rahbariyat' },
     time: { today: 'Bugun, {hm}', yesterday: 'Kecha, {hm}' },
-    dash: { title: 'Sentiment Monitor', users: 'Admin paneli', account: 'Hisob', logout: 'Hisobdan chiqish', view: 'Ko‘rinish' },
+    dash: { title: 'Sentiment Monitor', users: 'Admin paneli', account: 'Hisob', logout: 'Hisobdan chiqish', view: 'Ko‘rinish', web: 'Veb versiya' },
     tabs: { home: 'Asosiy', topics: 'Mavzular', posts: 'Xabarlar', method: 'Metodika' },
     period: { kun: 'Kun', hafta: 'Hafta', oy: 'Oy', chorak: 'Chorak', yil: 'Yil', open: 'Yakunlanmagan',
       prev: 'Oldingi davr', next: 'Keyingi davr', pick: 'Davrni tanlash' },
@@ -276,7 +277,7 @@ const D = {
     },
     roles: { economist: 'Экономист', admin: 'Админ', leader: 'Руководство' },
     time: { today: 'Сегодня, {hm}', yesterday: 'Вчера, {hm}' },
-    dash: { title: 'Sentiment Monitor', users: 'Админ-панель', account: 'Аккаунт', logout: 'Выйти из аккаунта', view: 'Вид' },
+    dash: { title: 'Sentiment Monitor', users: 'Админ-панель', account: 'Аккаунт', logout: 'Выйти из аккаунта', view: 'Вид', web: 'Веб-версия' },
     tabs: { home: 'Главная', topics: 'Темы', posts: 'Новости', method: 'Методика' },
     period: { kun: 'День', hafta: 'Неделя', oy: 'Месяц', chorak: 'Квартал', yil: 'Год', open: 'Не завершён',
       prev: 'Предыдущий период', next: 'Следующий период', pick: 'Выбрать период' },
@@ -405,7 +406,7 @@ const D = {
     },
     roles: { economist: 'Economist', admin: 'Admin', leader: 'Leadership' },
     time: { today: 'Today, {hm}', yesterday: 'Yesterday, {hm}' },
-    dash: { title: 'Sentiment Monitor', users: 'Admin panel', account: 'Account', logout: 'Sign out', view: 'View as' },
+    dash: { title: 'Sentiment Monitor', users: 'Admin panel', account: 'Account', logout: 'Sign out', view: 'View as', web: 'Web version' },
     tabs: { home: 'Overview', topics: 'Topics', posts: 'News', method: 'Method' },
     period: { kun: 'Day', hafta: 'Week', oy: 'Month', chorak: 'Quarter', yil: 'Year', open: 'In progress',
       prev: 'Previous period', next: 'Next period', pick: 'Choose period' },
@@ -605,17 +606,33 @@ export function haptic(kind = 'light') {
     else tg.HapticFeedback.impactOccurred(kind);
   } catch (e) { /* not in Telegram */ }
 }
+const computerIsDark = window.matchMedia('(prefers-color-scheme: dark)');
+/** Light or dark: as Telegram is, in a browser as the computer or the phone is. */
 export function applyTheme() {
-  document.documentElement.dataset.theme = tg && tg.colorScheme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = (tg ? tg.colorScheme === 'dark' : computerIsDark.matches) ? 'dark' : 'light';
   const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-  try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); } catch (e) { /* older clients */ }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);    // a phone browser's own bar
+  try { tg.setHeaderColor(bg); tg.setBackgroundColor(bg); } catch (e) { /* older clients, a browser */ }
 }
-let backFn = null;
-export function setBack(fn) {
+if (!tg) computerIsDark.addEventListener('change', applyTheme);
+
+let backFn = null, overlay = null;
+/** What Telegram's back button does here. A browser has its own Back (route.js): it closes an open sheet first,
+ *  so a sheet says that it is one. */
+export function setBack(fn, sheet = false) {
+  overlay = sheet ? fn : null;
   if (!tg || !tg.BackButton) return;
   if (backFn) tg.BackButton.offClick(backFn);
   backFn = fn || null;
   if (fn) { tg.BackButton.onClick(fn); tg.BackButton.show(); } else tg.BackButton.hide();
+}
+export const sheetIsOpen = () => !!overlay;
+/** Closes the open sheet, if there is one. */
+export function closeOpenSheet() {
+  const close = overlay;
+  overlay = null;
+  if (close) close();
+  return !!close;
 }
 
 // ----------------------------------------------------------------- API ----
@@ -677,6 +694,10 @@ export function openTelegram(url) {
   if (!inTelegram) return window.open(url, '_blank', 'noopener');
   try { tg.openTelegramLink(url); } catch (e) { window.open(url, '_blank'); }
 }
+/** The same app in the browser of this computer or phone. */
+export function openSite(host) {
+  try { tg.openLink(`https://${host}/`); } catch (e) { window.open(`https://${host}/`, '_blank'); }
+}
 export async function copy(text) {
   try { await navigator.clipboard.writeText(text); }
   catch (e) {
@@ -717,7 +738,7 @@ export function openSheet(root, title, html, mount) {
   const fill = (markup) => { body.innerHTML = markup; if (mount) mount(body, close, fill); };
   wrap.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => { haptic(); close(); }));
   root.appendChild(wrap);
-  setBack(close);
+  setBack(close, true);
   fill(html);
   // The wide-screen presentation is a keyboard modal; phone sheet behavior stays unchanged.
   if (window.matchMedia('(min-width: 600px)').matches) {

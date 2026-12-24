@@ -1,24 +1,26 @@
 import { api, errorText, haptic, icon, logo, setBack, t, toast } from '../lib.js';
 import { num } from '../fmt.js';
+import { follow, goUp, showing } from '../route.js';
 import { home, mountHome } from './home.js';
 import { topics, mountTopics } from './topics.js';
 import { posts, mountPosts } from './posts.js';
 import { settings, mountSettings } from './settings.js';
 import { onboarding } from './onboarding.js';
 import { countUp, periodPanel, text } from './components.js';
-import { periods, selectedChannels } from './model.js';
+import { periods, selectedChannels, TONES, TOPICS } from './model.js';
 import { appear, reduced } from './motion.js';
 
 const TABS = [['home', 'home'], ['topics', 'layers'], ['settings', 'settings']];
 const VIEWS = { home, topics, posts, settings }, MOUNTS = { home: mountHome, topics: mountTopics, posts: mountPosts, settings: mountSettings };
-export function renderLeader(root, nav, state) {
+/** opts.asked: the page an address asks for (browser). */
+export function renderLeader(root, nav, state, opts = {}) {
   const shell = document.createElement('div'); shell.className = 'leader-shell'; root.replaceChildren(shell);
   let cleanups = [], numberStop = () => {}, pending = {}, saveTimer, queue = Promise.resolve();
   let confirmed = structuredClone(state.data.prefs);
   const ctx = {
-    root, nav, shell, main: null, data: state.data.leader, prefs: state.data.prefs, me: state.data.me,
+    root, nav, shell, main: null, data: state.data.leader, prefs: state.data.prefs, me: state.data.me, site: state.data.web,
     ui: { tab: 'home', type: 'kun', keys: {}, origin: 'home', scroll: 0, posts: null },
-    track: (fn) => cleanups.push(fn), back: null, draw, launch, updatePrefs, flushPrefs, dispose,
+    track: (fn) => cleanups.push(fn), back: null, draw, launch, updatePrefs, flushPrefs, dispose, mark,
     period() {
       const list = periods(ctx.data, ctx.ui.type);
       let index = list.findIndex((p) => p.key === ctx.ui.keys[ctx.ui.type]);
@@ -35,7 +37,24 @@ export function renderLeader(root, nav, state) {
   function dispose() { cleanups.forEach((fn) => fn()); cleanups = []; numberStop(); clearTimeout(saveTimer); setBack(null); }
   function back() {
     if (ctx.ui.tab !== 'posts') return;
-    ctx.ui.tab = ctx.ui.origin; draw('static'); ctx.main.scrollTop = ctx.ui.scroll;
+    goUp(); ctx.ui.tab = ctx.ui.origin; draw('static'); ctx.main.scrollTop = ctx.ui.scroll;
+  }
+  /** The address of what is on screen, and the way back from an address. The latest period is left out of it. */
+  function mark() {
+    const { tab, type, posts: P } = ctx.ui, { list, index } = ctx.period();
+    const period = tab === 'settings' ? {} : { period: type === 'kun' ? '' : type, at: index < list.length - 1 ? list[index].key : '' };
+    const news = tab === 'posts' ? { topic: P.topics ? P.topics[0] : '', tone: P.tone === 'all' ? '' : P.tone, sort: P.sort === 'new' ? '' : P.sort } : {};
+    showing([tab], { ...period, ...news }, tab === 'home' ? '' : t(tab === 'settings' ? 'leader.settings' : 'tabs.' + tab));
+  }
+  function take({ path, q }) {
+    const one = (key, known, other) => (known.includes(q.get(key)) ? q.get(key) : other);
+    ctx.ui.tab = Object.hasOwn(VIEWS, path[0]) ? path[0] : 'home';
+    if (ctx.ui.tab === 'settings') return;
+    ctx.ui.type = one('period', ['kun', 'hafta', 'oy'], 'kun'); ctx.ui.keys[ctx.ui.type] = q.get('at');
+    if (ctx.ui.tab !== 'posts') return;
+    const topic = one('topic', TOPICS, null);
+    ctx.ui.origin = topic ? 'topics' : 'home'; ctx.ui.scroll = 0;
+    ctx.ui.posts = { tone: one('tone', TONES, 'all'), topics: topic && [topic], sort: one('sort', ['old', 'views'], 'new'), items: [], total: null, more: false };
   }
   function updatePrefs(patch) {
     Object.assign(ctx.prefs, patch); Object.assign(pending, patch);
@@ -88,7 +107,7 @@ export function renderLeader(root, nav, state) {
     ctx.main.scrollTop = scroll;
     const active = tab === 'posts' ? ctx.ui.origin : tab;
     shell.querySelector('.leader-nav').setAttribute('aria-label', t('leader.navigation'));
-    shell.querySelector('.leader-nav').innerHTML = TABS.map(([key, ic]) => `<button data-tab="${key}" ${active === key ? 'aria-current="page"' : ''}>${icon(ic, 22)}${text(key === 'settings' ? 'leader.settings' : 'tabs.' + key)}</button>`).join('');
+    shell.querySelector('.leader-nav').innerHTML = `<div class="side-brand">${logo(32)}<b>${text('leader.title')}</b></div>` + TABS.map(([key, ic]) => `<button data-tab="${key}" ${active === key ? 'aria-current="page"' : ''}>${icon(ic, 22)}<span>${text(key === 'settings' ? 'leader.settings' : 'tabs.' + key)}</span></button>`).join('');
     shell.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => {
       if (ctx.ui.tab === b.dataset.tab) return;
       haptic(); ctx.ui.tab = b.dataset.tab; draw('entry');
@@ -111,7 +130,13 @@ export function renderLeader(root, nav, state) {
       const content = ctx.main.querySelector('.leader-home,.leader-topics,.leader-settings');
       if (content) ctx.track(appear(content));
     }
+    mark();
   }
+  follow((asked) => {                                  // Back, Forward or an address typed by hand
+    if (ctx.main) { take(asked); draw('static'); }     // not while the first questions are asked
+    return true;
+  });
+  if (opts.asked) take(opts.asked);
   setBack(null);
   if (ctx.prefs.onboarded) launch(); else onboarding(ctx);
 }

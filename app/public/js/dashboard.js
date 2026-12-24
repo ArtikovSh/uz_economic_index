@@ -1,35 +1,37 @@
-// Dashboard shell: four tabs over the daily index data, plus the language and account sheets.
-import { bindViewPicker, esc, haptic, icon, inTelegram, lang, LANGS, openSheet, setBack, setLang, signOut, t, validity, viewPicker } from './lib.js';
+// Dashboard: four sections over the daily index data.
+import { esc, haptic, icon, openSheet, setBack, sheetIsOpen, t } from './lib.js';
 import { buildModel, locate, TYPES } from './stats.js';
+import { openShell } from './shell.js';
+import { follow, showing } from './route.js';
 import { renderOverview } from './views/overview.js';
 import { renderMethod, renderTopics } from './views/topics.js';
-import { newsState, renderPosts } from './views/posts.js';
+import { newsFrom, newsQuery, newsState, renderPosts } from './views/posts.js';
 
-const TABS = [['home', 'home'], ['topics', 'layers'], ['posts', 'news'], ['method', 'book']];
 const VIEWS = { home: renderOverview, topics: renderTopics, posts: renderPosts, method: renderMethod };
 
-export function renderDashboard(root, nav, state) {
+/** opts.tab: the section to open; opts.asked: what the address asks for (browser); otherwise the one left last. */
+export function renderDashboard(root, nav, state, opts = {}) {
   setBack(null);
   const model = buildModel((state.data && state.data.stats) || {});
   const me = (state.data && state.data.me) || {};
   const ui = state.ui || (state.ui = { tab: 'home', type: 'kun', keys: {}, posts: null });
-  const check = `<span class="check">${icon('check', 20, 2.2)}</span>`;
   const desktop = window.matchMedia('(min-width: 1024px)');
-  let screen = null, disposeView = null;
-  // Views own observers; the shell also releases them when navigation replaces the dashboard.
+  let main = null, disposeView = null;
+  // Views own observers; they are released when the page or the whole screen changes.
   const dispose = () => { if (disposeView) disposeView(); disposeView = null; };
-  const watch = new MutationObserver(() => {
-    if (screen && !screen.isConnected) {
-      dispose(); desktop.removeEventListener('change', resize); watch.disconnect();
-    }
+  const resize = () => { if (ui.tab === 'posts') draw(false); };
+  const shell = openShell(root, nav, state, {
+    go(section) {
+      if (section === 'admin') { haptic(); nav.go('admin'); } else if (section !== ui.tab) go(section);
+    },
+    redraw: () => draw(false),
+    gone() { dispose(); desktop.removeEventListener('change', resize); },
   });
-  watch.observe(root, { childList: true });
-  const resize = () => { if (screen.isConnected && ui.tab === 'posts') draw(false); };
   desktop.addEventListener('change', resize);
 
   const ctx = {
     root, nav, model, me, ui, draw, go,
-    isActive: () => !!screen && screen.isConnected,
+    isActive: () => !!main && main.isConnected,
     sheet: (title, html, mount) => openSheet(root, title, html, mount),
     period: () => locate(model, ui.type, ui.keys[ui.type]),
     setType(type) { haptic(); ui.type = type; draw(false); },
@@ -37,72 +39,53 @@ export function renderDashboard(root, nav, state) {
     pickType() {
       haptic();
       ctx.sheet(t('period.pick'), `<div class="menu">${TYPES.map((p) =>
-        `<button data-pt="${p}"><span>${esc(t('period.' + p))}</span>${p === ui.type ? check : ''}</button>`).join('')}</div>`,
+        `<button data-pt="${p}"><span>${esc(t('period.' + p))}</span>${p === ui.type ? `<span class="check">${icon('check', 20, 2.2)}</span>` : ''}</button>`).join('')}</div>`,
       (body, close) => body.querySelectorAll('[data-pt]').forEach((b) => b.addEventListener('click', () => {
         close(); ctx.setType(b.dataset.pt);
       })));
     },
   };
 
-  /** Switch tab; the news tab starts from the selected period (and topic, when given). */
-  function go(tab, opts = {}) {
+  /** Switch section; the news start from the selected period (and topic, when given). */
+  function go(tab, { topics } = {}) {
     haptic();
-    if (tab === 'posts' && model.last && (opts.topics || !ui.posts)) {
-      ui.posts = newsState(model, ctx.period().cur, opts.topics || []);
+    if (tab === 'posts' && model.last && (topics || !ui.posts)) {
+      ui.posts = newsState(model, ctx.period().cur, topics || []);
     }
     ui.tab = tab;
     window.scrollTo(0, 0);
     draw();
   }
 
-  function openLanguage() {
-    haptic();
-    ctx.sheet(t('langTitle'), `<div class="menu">${LANGS.map(([id, label]) =>
-      `<button data-lang="${id}"><span>${esc(label)}</span>${id === lang() ? check : ''}</button>`).join('')}</div>`,
-    (body, close) => body.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
-      haptic(); setLang(b.dataset.lang); close(); draw(false);
-    })));
+  /** The address of what is on screen, and the way back from an address. The latest period is left out of it,
+   *  so a saved address keeps showing the newest day. */
+  function address() {
+    if (ui.tab === 'posts') return ui.posts ? newsQuery(model, ui.posts) : {};
+    if (ui.tab === 'method' || !model.last) return {};
+    const { cur, nextKey } = ctx.period();
+    return { period: ui.type === 'kun' ? '' : ui.type, at: nextKey ? cur.key : '' };
   }
-
-  function openAccount() {
-    haptic();
-    ctx.sheet(me.name || me.login || t('dash.account'), `
-      <dl class="kv"><div><dt>${esc(t('admin.role'))}</dt><dd>${esc(t('roles.' + me.role))}</dd></div>
-        <div><dt>${esc(t('admin.f.valid'))}</dt><dd>${esc(validity(me))}</dd></div></dl>
-      ${me.can_view ? viewPicker(me.role) : ''}
-      <div class="menu">
-        ${me.is_admin ? `<button data-users><span class="ic">${icon('users', 18)}</span><span>${esc(t('dash.users'))}</span></button>` : ''}
-        ${me.owner && inTelegram ? '' : `<button class="danger" data-logout><span class="ic">${icon('logout', 18)}</span><span>${esc(t('dash.logout'))}</span></button>`}
-      </div>`, (body, close) => {
-      bindViewPicker(body, me.role, () => { close(); nav.reload(); });
-      const users = body.querySelector('[data-users]');
-      if (users) users.addEventListener('click', () => { haptic(); close(); nav.go('admin'); });
-      const out = body.querySelector('[data-logout]');
-      if (out) out.addEventListener('click', async () => {
-        haptic();
-        try { await signOut(); } catch (e) { /* the reload shows the state */ }
-        nav.reload();
-      });
-    });
+  function take({ path, q }) {
+    ui.tab = Object.hasOwn(VIEWS, path[0]) ? path[0] : 'home';
+    if (ui.tab === 'posts') { if (model.last) ui.posts = newsFrom(model, q, ui.posts); return; }
+    if (ui.tab === 'method') return;
+    ui.type = TYPES.includes(q.get('period')) ? q.get('period') : 'kun';
+    ui.keys[ui.type] = q.get('at');
   }
 
   function draw(animate = true) {
     const oldPanel = root.querySelector('.filters-panel');
     const focused = oldPanel?.contains(document.activeElement) ? document.activeElement : null;
     const focusAttr = focused && [...focused.attributes].find((a) => a.name.startsWith('data-'));
-    const panelScroll = root.querySelector('.filters-panel')?.scrollTop || 0;
-    const listScroll = root.querySelector('.filters-panel .cp-list')?.scrollTop || 0;
+    const panelScroll = oldPanel?.scrollTop || 0;
+    const listScroll = oldPanel?.querySelector('.cp-list')?.scrollTop || 0;
     dispose();
-    setBack(null);
+    if (!sheetIsOpen()) setBack(null);
     if (ui.tab === 'posts' && !ui.posts && model.last) ui.posts = newsState(model, ctx.period().cur);
     const view = VIEWS[ui.tab](ctx);
-    root.innerHTML = `
-    <div class="app-shell"><main class="screen app view-${ui.tab}${animate ? ' fade' : ''}">${view.html}</main>
-    <nav class="tabbar" aria-label="${esc(t('dash.title'))}">${TABS.map(([id, ic]) =>
-      `<button type="button" data-nav="${id}" ${ui.tab === id ? 'aria-current="page"' : ''}>${icon(ic, 22, ui.tab === id ? 1.9 : 1.8)}${esc(t('tabs.' + id))}</button>`).join('')}</nav></div>`;
-    screen = root.querySelector('.app-shell');
-    if (view.bind) disposeView = view.bind(root);
-    const panel = root.querySelector('.filters-panel');
+    main = shell.page(ui.tab, `screen app view-${ui.tab}${animate ? ' fade' : ''}`, view.html);
+    if (view.bind) disposeView = view.bind(main);
+    const panel = main.querySelector('.filters-panel');
     if (panel) {
       const target = focused?.id === 'cpq' ? panel.querySelector('#cpq') : focusAttr &&
         [...panel.querySelectorAll(`[${focusAttr.name}]`)].find((b) => b.getAttribute(focusAttr.name) === focusAttr.value);
@@ -111,14 +94,16 @@ export function renderDashboard(root, nav, state) {
       const list = panel.querySelector('.cp-list');
       if (list) list.scrollTop = listScroll;
     }
-    root.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => {
-      if (b.dataset.nav !== ui.tab) go(b.dataset.nav);
-    }));
-    const langBtn = root.querySelector('#lang');
-    if (langBtn) langBtn.addEventListener('click', openLanguage);
-    const account = root.querySelector('#account');
-    if (account) account.addEventListener('click', openAccount);
+    showing([ui.tab], address(), ui.tab === 'home' ? '' : t('tabs.' + ui.tab));
   }
 
+  follow((asked) => {                                  // Back, Forward or an address typed by hand
+    if (asked.path[0] === 'admin' && me.is_admin) return false;
+    take(asked);
+    draw();
+    return true;
+  });
+  if (opts.asked) take(opts.asked);
+  if (opts.tab) ui.tab = opts.tab;
   draw();
 }

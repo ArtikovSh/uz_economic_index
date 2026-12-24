@@ -2,13 +2,14 @@
 import { esc, icon, t } from '../lib.js';
 import { num, periodLabel, signed } from '../fmt.js';
 import { topicsOf } from '../stats.js';
-import { netClass, topicName } from './overview.js';
+import { bindPeriodBar, netClass, periodBar, topicName } from './overview.js';
 
 export function renderTopics(ctx) {
   const { model, ui } = ctx;
-  const head = (...lines) => `
+  // a phone has the picker beside the title; a computer has room for the whole period bar
+  const head = (when = '', count = '') => `
   <header class="page-hdr">
-    <div><h1>${esc(t('tabs.topics'))}</h1>${lines.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
+    <div><h1>${esc(t('tabs.topics'))}</h1>${when ? `<p class="when">${esc(when)}</p><p>${esc(count)}</p>` : ''}</div>
     <button class="pick-btn" id="ptype" aria-label="${esc(t('period.pick'))}">${esc(t('period.' + ui.type))}${icon('chevronDown', 16, 2)}</button>
   </header>`;
   if (!model.last) {
@@ -23,6 +24,7 @@ export function renderTopics(ctx) {
 
   const html = `
   ${head(periodLabel(cur), t('ps.count', { n: num(cur.econ) }))}
+  ${periodBar(ctx)}
   <section class="card" aria-label="${esc(t('tp.byTone'))}">
     <h2>${esc(t('tp.byTone'))}</h2>
     <div class="legend"><span><i class="l-pos"></i>${esc(t('ov.pos'))}</span><span><i class="l-neu"></i>${esc(t('ov.neu'))}</span><span><i class="l-neg"></i>${esc(t('ov.neg'))}</span></div>
@@ -60,6 +62,7 @@ export function renderTopics(ctx) {
     html,
     bind(el) {
       bindHead(el);
+      bindPeriodBar(el, ctx);
       el.querySelectorAll('[data-topic]').forEach((b) => b.addEventListener('click', () =>
         ctx.go('posts', { topics: [b.dataset.topic] })));
     },

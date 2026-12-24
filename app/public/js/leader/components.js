@@ -97,7 +97,7 @@ export function sheet(ctx, title, html, mount, kind = 'sort') {
     if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last?.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
   };
-  document.addEventListener('keydown', key); setBack(close); ctx.closeSheet = close;
+  document.addEventListener('keydown', key); setBack(close, true); ctx.closeSheet = close;
   bg.onclick = close; wrap.querySelector('[data-done]').onclick = close;
   mount(panel, close); panel.querySelector('input,button')?.focus({ preventScroll: true });
   stop = animate(wide() ? 200 : 300, (t) => draw(outCubic(t)));

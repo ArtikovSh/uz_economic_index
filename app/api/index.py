@@ -746,6 +746,11 @@ def come_back(user):
     return r
 
 
+def web_host():
+    """The address of the browser version, for the Mini App to show; None while it is switched off."""
+    return urlparse(WEBAPP_URL).netloc or None if WEB_LOGIN else None
+
+
 def web_facts(agent, lang):
     when = (datetime.now(timezone.utc) + timedelta(hours=5)).strftime("%d.%m.%Y %H:%M")
     return [(bot.tr(lang, "f_device"), web.device(agent)), (bot.tr(lang, "f_time"), when)]
@@ -1471,11 +1476,12 @@ class handler(BaseHTTPRequestHandler):
                 if back:                             # signed out here: the way back is one tap
                     out["quick"] = {"name": person(back) or back["login"], "role": back["role"]}
                 return self._json(200, out)
+            out = {"auth": "ok", "lang": lang, "me": me_json(acc), "web": web_host()}
             if acc.get("role") == "leader":
                 prefs = leader.prefs(q, acc["id"], user["id"])
-                return self._json(200, {"auth": "ok", "lang": lang, "me": me_json(acc), "prefs": prefs,
+                return self._json(200, {**out, "prefs": prefs,
                                         "leader": leader.leader_stats(q, prefs["channels"], LEADER_SQL)})
-            return self._json(200, {"auth": "ok", "lang": lang, "me": me_json(acc), "stats": build_stats()})
+            return self._json(200, {**out, "stats": build_stats()})
         except Exception as e:
             print("data error:", repr(e))
             return self._json(500, {"error": "server"})

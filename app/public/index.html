@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F4F6F9">
 <title>Sentiment Monitor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230F1B2D'/%3E%3Cpath d='M8 23l6-6 5 4 9-10' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='28' cy='11' r='2.6' fill='%236F97FF'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="/bot/avatar.png">
 <script>
 // Telegram opens the page with its data in the address (its script keeps a copy for the session). A plain browser
 // has none, and must not wait for telegram.org there: some office networks block it. The files load side by side
@@ -18,13 +21,37 @@
   var data = location.hash;
   try { data += sessionStorage.getItem('__telegram__initParams') || ''; } catch (e) { /* storage blocked */ }
   if (data.indexOf('tgWebAppData') >= 0) load('https://telegram.org/js/telegram-web-app.js', 'text/javascript');
+  else if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';   // no white flash
   load('/js/app.js', 'module');
 })();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/app.css">
+<!-- everything at once: a module that waits for the one importing it costs a round trip each -->
+<link rel="modulepreload" href="/js/lib.js">
+<link rel="modulepreload" href="/js/route.js">
+<link rel="modulepreload" href="/js/screens.js">
+<link rel="modulepreload" href="/js/web.js">
+<link rel="modulepreload" href="/js/shell.js">
+<link rel="modulepreload" href="/js/dashboard.js">
+<link rel="modulepreload" href="/js/stats.js">
+<link rel="modulepreload" href="/js/fmt.js">
+<link rel="modulepreload" href="/js/charts.js">
+<link rel="modulepreload" href="/js/smooth.js">
+<link rel="modulepreload" href="/js/views/overview.js">
+<link rel="modulepreload" href="/js/views/topics.js">
+<link rel="modulepreload" href="/js/views/posts.js">
+<link rel="modulepreload" href="/js/admin.js">
+<link rel="modulepreload" href="/js/leader/app.js">
+<link rel="modulepreload" href="/js/leader/home.js">
+<link rel="modulepreload" href="/js/leader/topics.js">
+<link rel="modulepreload" href="/js/leader/posts.js">
+<link rel="modulepreload" href="/js/leader/settings.js">
+<link rel="modulepreload" href="/js/leader/onboarding.js">
+<link rel="modulepreload" href="/js/leader/components.js">
+<link rel="modulepreload" href="/js/leader/gauge.js">
+<link rel="modulepreload" href="/js/leader/model.js">
+<link rel="modulepreload" href="/js/leader/motion.js">
 </head>
 <body>
 <div id="root"><div class="boot"><span class="spinner"></span></div></div>

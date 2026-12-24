@@ -66,12 +66,32 @@ function readOut(dyn, slots) {
 let hideOutside = null;            // a touch elsewhere closes the read-out of the chart on screen
 document.addEventListener('pointerdown', (e) => { if (hideOutside) hideOutside(e); }, { capture: true });
 
+/** Which period is on screen: its kind, its dates, one step back or forward. */
+export function periodBar(ctx) {
+  const { cur, prevKey, nextKey } = ctx.period();
+  return `
+  <div class="seg periods" role="group" aria-label="${esc(t('period.pick'))}">${TYPES.map((p) =>
+    `<button type="button" data-type="${p}" aria-pressed="${p === ctx.ui.type}">${esc(t('period.' + p))}</button>`).join('')}</div>
+  <div class="prow">
+    <span class="plabel">${icon('calendar', 16)}<span>${esc(periodLabel(cur))}</span></span>
+    ${cur.open ? `<span class="pill pending">${esc(t('period.open'))}</span>` : ''}
+    <span class="pnav">
+      <button class="icon-btn sm" data-key="${esc(prevKey || '')}" ${prevKey ? '' : 'disabled'} aria-label="${esc(t('period.prev'))}">${icon('back', 16, 2)}</button>
+      <button class="icon-btn sm" data-key="${esc(nextKey || '')}" ${nextKey ? '' : 'disabled'} aria-label="${esc(t('period.next'))}">${icon('chevronRight', 16, 2)}</button>
+    </span>
+  </div>`;
+}
+export function bindPeriodBar(el, ctx) {
+  el.querySelectorAll('[data-type]').forEach((b) => b.addEventListener('click', () => ctx.setType(b.dataset.type)));
+  el.querySelectorAll('[data-key]').forEach((b) => b.addEventListener('click', () => b.dataset.key && ctx.setKey(b.dataset.key)));
+}
+
 export function renderOverview(ctx) {
-  const { model, ui } = ctx;
+  const { model } = ctx;
   if (!model.last) {
     return { html: `${brandHeader()}<div class="empty-state">${icon('pulse', 28)}<p>${esc(t('ov.empty'))}</p></div>` };
   }
-  const { cur, prev, prevKey, nextKey } = ctx.period();
+  const { cur, prev } = ctx.period();
   const slots = series(model, cur);
   const recent = slots.filter((s) => !s.empty).slice(-15);          // KPI sparklines
   const topics = topicsOf(model, cur).slice(0, 5);
@@ -85,16 +105,7 @@ export function renderOverview(ctx) {
 
   const html = `
   ${brandHeader()}
-  <div class="seg periods" role="group" aria-label="${esc(t('period.pick'))}">${TYPES.map((p) =>
-    `<button type="button" data-type="${p}" aria-pressed="${p === ui.type}">${esc(t('period.' + p))}</button>`).join('')}</div>
-  <div class="prow">
-    <span class="plabel">${icon('calendar', 16)}<span>${esc(periodLabel(cur))}</span></span>
-    ${cur.open ? `<span class="pill pending">${esc(t('period.open'))}</span>` : ''}
-    <span class="pnav">
-      <button class="icon-btn sm" data-key="${esc(prevKey || '')}" ${prevKey ? '' : 'disabled'} aria-label="${esc(t('period.prev'))}">${icon('back', 16, 2)}</button>
-      <button class="icon-btn sm" data-key="${esc(nextKey || '')}" ${nextKey ? '' : 'disabled'} aria-label="${esc(t('period.next'))}">${icon('chevronRight', 16, 2)}</button>
-    </span>
-  </div>
+  ${periodBar(ctx)}
 
   <section class="kpis" aria-label="EAI, ESI">
     <div class="kpi">
@@ -122,7 +133,7 @@ export function renderOverview(ctx) {
     <div class="charts">${lastChart}</div>
   </section>
 
-  <section class="card" aria-label="${esc(t('ov.tone'))}">
+  <section class="card tones" aria-label="${esc(t('ov.tone'))}">
     <div class="card-title"><h2>${esc(t('ov.tone'))}</h2><span>${esc(t('ov.econN', { n: num(cur.econ) }))}</span></div>
     <div class="tbar"><span style="width:${share(cur.pos)}" class="b-pos"></span><span style="width:${share(cur.neu)}" class="b-neu"></span><span style="width:${share(cur.neg)}" class="b-neg"></span></div>
     <div class="tgrid">
@@ -153,8 +164,7 @@ export function renderOverview(ctx) {
   return {
     html,
     bind(el) {
-      el.querySelectorAll('[data-type]').forEach((b) => b.addEventListener('click', () => ctx.setType(b.dataset.type)));
-      el.querySelectorAll('[data-key]').forEach((b) => b.addEventListener('click', () => b.dataset.key && ctx.setKey(b.dataset.key)));
+      bindPeriodBar(el, ctx);
       el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => ctx.go(b.dataset.tab)));
       const charts = el.querySelector('.charts');
       let timer = null, lastWidth = 0, release = null;

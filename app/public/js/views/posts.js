@@ -7,6 +7,8 @@ import { topicName } from './overview.js';
 const TONES = ['all', 'pos', 'neu', 'neg'];
 const TONE_LOOK = { 1: ['pos', 'trendUp', 'ov.pos'], 0: ['neu', 'minus', 'ov.neu'], '-1': ['neg', 'trendDown', 'ov.neg'] };
 const clamp = (d, model) => (d < model.first ? model.first : d > model.last ? model.last : d);
+const SORTS = { new: ['calendar', 'ps.sortNew', 'ps.sortNewSub'], old: ['calendar', 'ps.sortOld', 'ps.sortOldSub'],
+  views: ['eye', 'ps.sortViews', 'ps.sortViewsSub'] };
 const SHOWN = 6;                                   // channels listed before "N more"
 
 /** Fresh news state for a period (optionally one topic): the period's days that have data. */
@@ -14,6 +16,30 @@ export function newsState(model, period, topics = []) {
   const from = clamp(period.start, model), to = clamp(period.end, model);
   return { mode: from === to ? 'day' : 'range', from, to, topics, channels: [], tone: 'all', sort: 'new',
            items: [], total: null, more: false, loading: false, error: '' };
+}
+
+/** The news as an address (browser), and the news an address asks for. The newest day is left out of it, so a saved
+ *  address keeps showing the newest news. */
+export function newsQuery(model, P) {
+  const day = P.mode === 'day';
+  return {
+    day: day && P.from !== model.last ? P.from : '', from: day ? '' : P.from, to: day ? '' : P.to,
+    topics: [...P.topics].sort().join(),
+    channels: P.channels.length === model.channels.length ? '' : P.channels.map((c) => c.replace(/^@/, '')).sort().join(),
+    tone: P.tone === 'all' ? '' : P.tone, sort: P.sort === 'new' ? '' : P.sort,
+  };
+}
+export function newsFrom(model, q, old) {
+  const date = (key) => (/^\d{4}-\d\d-\d\d$/.test(q.get(key) || '') ? q.get(key) : '');
+  const list = (key) => (q.get(key) || '').split(',').filter(Boolean);
+  const known = new Set(model.topics.map(([, key]) => key));
+  const [start, end] = [date('from') || date('day') || model.last, date('to') || date('day') || model.last].sort();
+  const P = newsState(model, { start, end }, list('topics').filter((key) => known.has(key)));
+  P.channels = model.channels.map((c) => c.id).filter((id) => list('channels').includes(id.replace(/^@/, '')));
+  if (TONES.includes(q.get('tone'))) P.tone = q.get('tone');
+  if (Object.hasOwn(SORTS, q.get('sort') || '')) P.sort = q.get('sort');
+  // Back to news that are still here: with the posts already loaded, at the place where they were left
+  return old && JSON.stringify(newsQuery(model, old)) === JSON.stringify(newsQuery(model, P)) ? old : P;
 }
 
 let seq = 0;
@@ -60,7 +86,7 @@ export function renderPosts(ctx) {
   <header class="page-hdr">
     <div><h1>${esc(t('tabs.posts'))}</h1><p>${P.total == null ? '&nbsp;' : esc(t('ps.count', { n: num(P.total) }))}</p></div>
     <div class="top-actions">
-      <button class="icon-btn lg ${P.sort !== 'new' ? 'on' : ''}" id="sort" aria-label="${esc(t('ps.sort'))}">${icon('sort', 19, 1.9)}</button>
+      <button class="icon-btn lg ${P.sort !== 'new' ? 'on' : ''}" id="sort" aria-label="${esc(t('ps.sort'))}">${icon('sort', 19, 1.9)}<span class="lbl">${esc(t(SORTS[P.sort][1]))}</span></button>
       <button class="icon-btn lg ${active ? 'on' : ''}" id="filters" aria-label="${esc(t('ps.filters'))}">${icon('sliders', 19, 1.9)}
         ${active ? `<span class="count">${active}</span>` : ''}</button>
     </div>
@@ -102,9 +128,7 @@ export function renderPosts(ctx) {
 
   // ------------------------------------------------------------- sheets --
   function openSort() {
-    const opts = [['new', 'calendar', 'ps.sortNew', 'ps.sortNewSub'], ['old', 'calendar', 'ps.sortOld', 'ps.sortOldSub'],
-      ['views', 'eye', 'ps.sortViews', 'ps.sortViewsSub']];
-    ctx.sheet(t('ps.sort'), `<div class="menu">${opts.map(([id, ic, a, b]) => `
+    ctx.sheet(t('ps.sort'), `<div class="menu">${Object.entries(SORTS).map(([id, [ic, a, b]]) => `
       <button data-sort="${id}"><span class="ic">${icon(ic, 18)}</span>
         <span>${esc(t(a))}<small>${esc(t(b))}</small></span>${id === P.sort ? `<span class="check">${icon('check', 20, 2.2)}</span>` : ''}</button>`).join('')}</div>`,
     (body, close) => body.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
@@ -135,7 +159,7 @@ export function renderPosts(ctx) {
           <span class="t"><b>${esc(draft.channels.length ? t('ps.nChannels', { n: draft.channels.length }) : t('ps.allChannels'))}</b>
             ${draft.channels.length ? `<small>${esc(picked().join(', '))}</small>` : ''}</span>
           <span class="cnt">${esc(t('ps.ofN', { n: model.channels.length }))}</span>${icon('chevronRight', 18)}</button></div>`}
-      ${inline ? `<button class="btn secondary" data-clear>${esc(t('ps.clear'))}</button>` : `
+      ${inline ? '' : `
         <div class="two"><button class="btn secondary" data-clear>${esc(t('ps.clear'))}</button>
         <button class="btn primary" data-apply>${esc(t('ps.show', { n: count == null ? '…' : num(count) }))}</button></div>`}`;
     const pickerHTML = () => {
@@ -165,7 +189,9 @@ export function renderPosts(ctx) {
       ${inline ? '' : `<div class="two"><button class="btn secondary" data-cp-back>${esc(t('cancel'))}</button>
         <button class="btn primary" data-cp-ok>${esc(t('ps.choose', { n: picking.length }))}</button></div>`}`;
     };
-    const html = () => inline ? `<h2>${esc(t('ps.filters'))}</h2>${filtersHTML()}` : (picking ? pickerHTML() : filtersHTML());
+    const any = () => draft.topics.length || draft.channels.length || draft.tone !== 'all';
+    const html = () => inline ? `<div class="fp-head"><h2>${esc(t('ps.filters'))}</h2>
+        <button type="button" class="link" data-clear ${any() ? '' : 'hidden'}>${esc(t('ps.clear'))}</button></div>${filtersHTML()}` : (picking ? pickerHTML() : filtersHTML());
     const flip = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
     let refill = null;
     const recount = () => {
