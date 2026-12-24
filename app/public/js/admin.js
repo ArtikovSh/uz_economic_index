@@ -1,6 +1,6 @@
 // Admin panel: users (an account page per user; a new one by hand gets a login and a password), requests (letting a
 // person in takes a role and a term, nothing to type for them), channels.
-import { api, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast } from './lib.js';
+import { api, copy, errorText, esc, fmtDate, fmtWhen, haptic, icon, initials, openSheet, openTelegram, segHTML, setBack, t, toast, validity } from './lib.js';
 
 const ROLES = ['analyst', 'economist', 'admin', 'leader'];
 const TERMS = ['30', '90', '0'];
@@ -74,10 +74,13 @@ export function renderAdmin(root, nav, state, opts = {}) {
       <button class="icon-btn" id="back" aria-label="${esc(t('back'))}">${icon('back', 18, 2)}</button>
       <h1${mono ? ' class="mono"' : ''}>${esc(title)}</h1>${extra}
     </header>`;
-  const userMeta = (a) =>
-    t('roles.' + a.role) + ' · ' + (a.expires_at ? t('admin.until', { d: fmtDate(a.expires_at) }) : t('admin.noExpiry'));
-  const requester = (r) => [r.organization,
-    r.tg_username ? '@' + r.tg_username : (r.tg_name !== r.full_name ? r.tg_name : '')].filter(Boolean).join(' · ');
+  /** Labelled facts, one a line (never "a · b"); an empty one is left out. */
+  const factsHTML = (rows) => {
+    const known = rows.filter(([, v]) => v);
+    return known.length ? `<dl class="kv">${known.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : '';
+  };
+  const requester = (r) => [[t('contact.org'), r.organization],
+    ['Telegram', r.tg_username ? '@' + r.tg_username : r.tg_name === r.full_name ? '' : r.tg_name]];
   const statePill = (s) => `<span class="pill ${s}"><span class="dot"></span>${esc(t('admin.stats.' + s))}</span>`;
 
   // a login and a password the admin may type, with live checks
@@ -155,7 +158,8 @@ export function renderAdmin(root, nav, state, opts = {}) {
             <span class="who">
               <span class="line1">${name ? `<b>${esc(name)}</b>` : `<span class="mono">${esc(a.login)}</span>`}${statePill(a.state)}</span>
               ${more ? `<span class="line2">${esc(more)}</span>` : ''}
-              <span class="line2">${esc(userMeta(a))}</span>
+              <span class="line2">${esc(t('roles.' + a.role))}</span>
+              <span class="line2">${esc(validity(a))}</span>
             </span>
             <span class="chev">${icon('chevronRight', 18)}</span>
           </button>`;
@@ -172,12 +176,12 @@ export function renderAdmin(root, nav, state, opts = {}) {
       <section class="card stack" aria-label="${esc(t('admin.tabRequests'))}">
         ${reqs.length ? `<div>${reqs.map((r) => `
           <div class="req">
-            <div class="top"><span class="who">${esc(r.full_name)}</span><span class="pill">${esc(fmtWhen(r.created_at))}</span></div>
-            ${requester(r) ? `<span class="meta">${esc(requester(r))}</span>` : ''}
-            <span class="tags"><span class="pill">${esc(t('contact.reasons.' + r.reason))}</span>
-              ${r.account ? `<span class="pill ${r.account.state}">${r.account.has_password ? `<span class="mono">${esc(r.account.login)}</span>`
-                : esc(t('roles.' + r.account.role))} · ${esc(t('admin.stats.' + r.account.state))}</span>` : ''}</span>
-            ${r.message ? `<span class="msg">${esc(r.message)}</span>` : ''}
+            <b class="who">${esc(r.full_name)}</b>
+            ${factsHTML([...requester(r),
+              ...(r.account ? [[t('auth.login'), r.account.has_password ? r.account.login : ''], [t('admin.role'), t('roles.' + r.account.role)],
+                [t('admin.f.state'), t('admin.stats.' + r.account.state)]] : []),
+              [t('admin.f.reason'), t('contact.reasons.' + r.reason)], [t('admin.f.when'), fmtWhen(r.created_at)]])}
+            ${r.message ? `<p class="msg">${esc(r.message)}</p>` : ''}
             <div class="actions">
               <button class="btn secondary small" data-close-req="${r.id}">${esc(t('close'))}</button>${main(r)}
             </div>
@@ -189,7 +193,8 @@ export function renderAdmin(root, nav, state, opts = {}) {
         <h2>${esc(t('admin.handled'))}</h2>
         <div class="hist">${handled.map((r) => `
           <div class="hrow">
-            <span class="who"><b>${esc(r.full_name)}</b><small>${esc([t('contact.reasons.' + r.reason), fmtWhen(r.handled_at || r.created_at)].join(' · '))}</small></span>
+            <span class="who"><b>${esc(r.full_name)}</b><small>${esc(t('contact.reasons.' + r.reason))}</small>
+              <small>${esc(fmtWhen(r.handled_at || r.created_at))}</small></span>
             <span class="pill ${r.status === 'rejected' ? 'blocked' : 'active'}">${esc(t(r.status === 'rejected' ? 'admin.statusRejected' : 'admin.statusDone'))}</span>
           </div>`).join('')}</div>
       </section>` : ''}`;
@@ -229,10 +234,9 @@ export function renderAdmin(root, nav, state, opts = {}) {
         <div class="field"><span class="label" id="termLabel">${esc(t('admin.term'))}</span>
           <div class="seg" role="group" aria-labelledby="termLabel">${segHTML(TERMS.map((x) => [x, t('admin.terms.' + x)]), form.term, 'term')}</div></div>`;
 
-  /** The older way: a login and a password for the admin to hand over. The page says what is easier. */
+  /** The older way: a login and a password for the admin to hand over. */
   function createHTML() {
     return `${topbar(t('admin.newUser'))}
-      <p class="context wrap">${icon('info', 16)}<span>${esc(t('admin.easier'))}</span></p>
       <section class="card stack">${roleTermHTML()}</section>
       <section class="card stack">${loginField()}${pwField(t('auth.password'))}</section>
       <button class="btn primary" id="submit" style="margin-top:12px" disabled>${busy ? '<span class="spinner sm"></span>' : esc(t('admin.createBtn'))}</button>`;
@@ -243,10 +247,9 @@ export function renderAdmin(root, nav, state, opts = {}) {
     const rq = page.request;
     return `${topbar(t('admin.approve'))}
       <section class="card stack">
-        <div class="person"><span class="avatar">${esc(initials(rq.full_name))}</span>
-          <div><b>${esc(rq.full_name)}</b>${requester(rq) ? `<small>${esc(requester(rq))}</small>` : ''}</div></div>
+        <div><div class="person"><span class="avatar">${esc(initials(rq.full_name))}</span><b>${esc(rq.full_name)}</b></div>
+          ${factsHTML(requester(rq))}</div>
         ${roleTermHTML()}
-        <p class="note">${esc(t('admin.approveNote'))}</p>
       </section>
       <button class="btn primary" id="grant" style="margin-top:12px" ${busy ? 'disabled' : ''}>${busy ? '<span class="spinner sm"></span>'
         : `${icon('check', 18, 2.2)}${esc(t('admin.approve'))}`}</button>`;
@@ -256,15 +259,15 @@ export function renderAdmin(root, nav, state, opts = {}) {
     const a = account(page.id), name = nameOf(a);
     const own = a.login === ((state.data && state.data.me) || {}).login;   // the server refuses it too
     const rows = [
-      [t('admin.f.name'), name === a.full_name ? '' : a.full_name], [t('admin.f.org'), a.organization],
+      [t('contact.fullName'), name === a.full_name ? '' : a.full_name], [t('contact.org'), a.organization],
       ['Telegram', a.tg_username ? '@' + a.tg_username : name === a.tg_name ? '' : a.tg_name],
       [t('admin.role'), t('roles.' + a.role)],
-      [t('admin.f.valid'), a.expires_at ? t('admin.until', { d: fmtDate(a.expires_at) }) : t('admin.noExpiry')],
+      [t('admin.f.valid'), validity(a)],
       [t('admin.f.seen'), a.last_seen_at ? fmtWhen(a.last_seen_at) : t('admin.notSignedIn')],
       [t('admin.f.created'), fmtDate(a.created_at)],
-    ].filter(([, v]) => v);
+    ];
     return `${topbar(name || a.login, !name, statePill(a.state))}
-      <section class="card"><dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>
+      <section class="card">${factsHTML(rows)}</section>
       ${page.result ? `<section class="card stack">${credsHTML(page.result)}
           <button class="btn secondary" id="resultDone">${esc(t('admin.doneBtn'))}</button></section>`
         : page.action ? actionHTML(a) : `
@@ -307,7 +310,6 @@ export function renderAdmin(root, nav, state, opts = {}) {
       return `<section class="card stack">
         <h2>${esc(t('admin.changeRole'))}</h2>
         <div class="seg grid2" role="group">${segHTML(ROLES.map((r) => [r, t('roles.' + r)]), form.role, 'role')}</div>
-        <p class="note">${esc(t('admin.roleNote'))}</p>
         ${buttons(t('admin.confirm'))}</section>`;
     }
     if (page.action === 'delete') {
@@ -319,7 +321,7 @@ export function renderAdmin(root, nav, state, opts = {}) {
     const blocking = page.action === 'block';
     return `<section class="card stack">
       <h2>${esc(t(blocking ? 'admin.block' : 'admin.unblock'))}</h2>
-      <p class="note">${esc(t(blocking ? 'admin.blockNote' : 'admin.unblockNote'))}</p>
+      ${blocking ? `<p class="note">${esc(t('admin.blockNote'))}</p>` : ''}
       ${buttons(t(blocking ? 'admin.block' : 'admin.unblock'), blocking)}</section>`;
   }
 

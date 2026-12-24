@@ -204,7 +204,8 @@ def test_the_chat_says_what_to_do_next(server, fresh_db):
     index.bot.set_lang(index.q, 101, "uz")
     index.handle_update(upd(101, "/today"))
     kb = fresh_db[-1][2]["reply_markup"]["inline_keyboard"]
-    assert "Login va parol kerak emas" in fresh_db[-1][1] and kb[0][0]["text"] == "Ruxsat so‘rash"
+    assert fresh_db[-1][1] == "<b>Kirish</b>\nBot va dashboard faqat ruxsat berilgan foydalanuvchilar uchun."
+    assert kb[0][0]["text"] == "Ruxsat so‘rash"
     rq = ask(server, 101)
     index.handle_update(upd(101, "/today"))
     assert "ko‘rib chiqilmoqda" in fresh_db[-1][1] and fresh_db[-1][2]["reply_markup"] is None
@@ -212,7 +213,7 @@ def test_the_chat_says_what_to_do_next(server, fresh_db):
     index.handle_update(upd(101, "/me"))
     assert "Analitik" in fresh_db[-1][1] and "ogin" not in fresh_db[-1][1]     # no login to remember
     index.handle_update(upd(101, "/logout"))
-    assert "Hisobdan chiqqansiz" in fresh_db[-1][1]
+    assert fresh_db[-1][1] == "<b>Hisobdan chiqqansiz</b>"              # the button says the rest
     assert fresh_db[-1][2]["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "me:in"
 
 

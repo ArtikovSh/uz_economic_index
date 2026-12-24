@@ -324,7 +324,7 @@ def test_bot_first_visit_language_and_gate(fresh_db, monkeypatch):
     index.handle_update(press(501, "lang:en:w"))
     assert "Uzbekistan economic news index" in edits[-1][1] and "Choose" not in edits[-1][1]
     chat, text, kw = fresh_db[-1]                                   # then how to get in, in English
-    assert chat == 501 and "Sign in" in text and "No login or password is needed" in text
+    assert (chat, text) == (501, "<b>Sign in</b>\nThe bot and dashboard are for authorised users only.")
     button = kw["reply_markup"]["inline_keyboard"][0][0]
     assert button["text"] == "Ask for access" and button["style"] == "primary" and "icon_custom_emoji_id" not in button
     index.handle_update(upd(501, "/today"))
@@ -358,7 +358,7 @@ def test_bot_account_commands(fresh_db, monkeypatch):
     index.handle_update(upd(502, "/today"))
     assert fresh_db[-1][1] == "Данных пока нет."                   # no index rows in this database
     index.handle_update(press(502, "me:logout"))
-    assert "Выйти из аккаунта?" in edits[-1][1]
+    assert edits[-1][1] == "Подтвердите выход из аккаунта."
     index.handle_update(press(502, "me:out"))
     assert "Вы вышли из аккаунта" in edits[-1][1] and _auth.principal(index.q, 502, OWNER)[0] == "login"
     assert edits[-1][2]["inline_keyboard"][0][0]["callback_data"] == "me:in"       # the way back is one tap

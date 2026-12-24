@@ -68,7 +68,7 @@ Bosqichma-bosqich. **1-qism (Supabase) hozir bajariladi**; bot/app kodi tayyor b
    ```
    `{"ok":true,...}` chiqishi kerak.
 7. **Botga `/start`** yozing → bot egasi (admin) sifatida tan olinasiz. Boshqalarga ruxsatni siz
-   berasiz, login va parol kerak emas (pastdagi *Kirish va foydalanuvchilar* bo'limi).
+   berasiz (pastdagi *Kirish va foydalanuvchilar* bo'limi).
 8. **Botga `/setup`** yozing (faqat bot egasi). Bot o'zini sozlaydi va natijani yozib beradi:
    nomi, tavsifi (bo'sh chatda ko'rinadigan matn) va qisqa tavsifi 3 tilda, buyruqlar menyusi
    3 tilda, *Dashboard* menyu tugmasi, avatar (`app/public/bot/avatar.png`) va Premium ikonkalar.
@@ -127,14 +127,14 @@ Indekslar jadvali bilan bir xil chiqadi; hali yopilmagan davr "Yakunlanmagan" de
 ---
 
 ## Kirish va foydalanuvchilar
-Bot va Mini App faqat admin ruxsat bergan odamlar uchun. Login va parol kerak emas: odamning
-kimligini Telegram tasdiqlaydi, admin esa uning Telegram hisobiga ruxsat beradi. `BOT_ADMIN_ID`
-(bot egasi) doim kiradi va hisobdan chiqmaydi.
+Bot va Mini App faqat admin ruxsat bergan odamlar uchun: odamning kimligini Telegram tasdiqlaydi,
+admin esa uning Telegram hisobiga ruxsat beradi. `BOT_ADMIN_ID` (bot egasi) doim kiradi va hisobdan
+chiqmaydi.
 
 **Yangi odam qanday kiradi:**
 
 1. Odam botni ochadi, tilni tanlaydi va *Ruxsat so'rash* ni bosadi.
-2. Ismi va bo'limini tekshirib, *So'rov yuborish* ni bosadi va kutadi.
+2. Ismini tekshirib, departamentini yozadi (ixtiyoriy), *So'rov yuborish* ni bosadi va kutadi.
 3. Bot egasiga xabar keladi, uning tugmasi admin panelidagi *Murojaatlar*ni ochadi.
 4. *Ruxsat berish* → rol va muddat → *Ruxsat berish*.
 5. Odam darhol kiradi: ochiq turgan ilova o'zi ochiladi, botga ham xabar boradi.
@@ -145,8 +145,8 @@ kimligini Telegram tasdiqlaydi, admin esa uning Telegram hisobiga ruxsat beradi.
   Telegram hisobidan bitta *Kirish* tugmasi bilan qaytadi.
 - **Telegram hisobini almashtirgan odam** yangisidan qayta so'rov yuboradi. Unga ruxsat bering va
   ro'yxatdagi eski hisobini o'chiring.
-- **Login va parol bilan** (avvalgi usul): kirish ekranining pastidagi *Shular bilan kiring*. Yangi
-  login ham yaratish mumkin: *Foydalanuvchilar* → *Yangi foydalanuvchi*, avtomatik yoki qo'lda.
+- **Login va parol bilan** (avvalgi usul): kirish ekranining pastidagi *Login va parol bilan kirish*.
+  Yangi login ham yaratish mumkin: *Foydalanuvchilar* → *Yangi foydalanuvchi*, avtomatik yoki qo'lda.
   Login: 3–32 belgi, kichik lotin harflari, raqamlar va `. _ -`, harf bilan boshlanadi. Parol:
   8–64 belgi, harf va raqam bor, bo'sh joy yo'q, loginni o'z ichiga olmaydi; **bir marta**
   ko'rsatiladi, bazada faqat xeshi (scrypt) turadi. Birinchi kirishda login Telegram hisobiga

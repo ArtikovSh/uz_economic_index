@@ -123,12 +123,12 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .login .card { border-radius: 18px; padding: 20px; }
 .foot { margin: 0; text-align: center; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .login .card h2 { font-size: 17px; }
-.login .card .sub { margin-top: 4px; font-size: 13px; line-height: 1.5; }
 .person { display: flex; align-items: center; gap: 12px; }
 .person .avatar { flex: none; }
 .person > div { min-width: 0; }
 .person b { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .person small { display: block; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.person + .kv { margin-top: 8px; }
 .waiting { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .waiting p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .waiting .btn { margin-top: 4px; }
@@ -165,19 +165,16 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .stat b { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .req { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: var(--bg); }
 .req + .req { margin-top: 8px; }
-.req .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.req .who { font-size: 14px; font-weight: 600; }
-.req .meta { font-size: 12.5px; color: var(--ink2); }
-.req .msg { font-size: 12.5px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-.req .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.req .who { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.req .msg { margin: 0; font-size: 12.5px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .req .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.req .actions .btn { padding: 0 8px; }
 .context { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--primarySoft);
   color: var(--primary-ink); font-size: 13px; font-weight: 500; }
 .context span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .context.wrap { margin: 0; align-items: flex-start; padding: 10px 12px; line-height: 1.45; }
 .context.wrap svg { flex: none; margin-top: 1px; }
 .context.wrap span { white-space: normal; }
-.context.wrap + .card { margin-top: 12px; }
 .creds { border: 1px solid var(--primaryLine); background: var(--primarySoft); border-radius: 14px; padding: 14px; display: flex;
   flex-direction: column; gap: 10px; }
 .creds .ok { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--primary-ink); }
@@ -194,7 +191,7 @@ textarea.input { height: auto; min-height: 92px; padding: 12px 14px; line-height
 .user .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .user .line1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .user .line1 .mono { font-size: 13.5px; }
-.user .line2 { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user .line2 { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .admin-tabs { margin-bottom: 12px; }
 .chan-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .chan-add .btn { width: auto; height: 46px; padding: 0 18px; }
@@ -235,8 +232,14 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
 .hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; }
 .hrow + .hrow { border-top: 1px solid var(--line); }
 .hrow .who { min-width: 0; display: flex; flex-direction: column; }
-.hrow .who b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow .who b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
 .hrow .who small { font-size: 12px; color: var(--muted); }
+.hrow .pill { flex: none; }
+@media (max-width: 359px) {
+  .seg button, .seg.compact button { padding: 0 4px; font-size: 12.5px; }
+  .admin-tabs button { gap: 4px; }
+  .req .actions .btn { padding: 0 4px; font-size: 13px; }
+}
 
 /* --------------------------------------------------------- sheet + toast -- */
 .sheet-wrap { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; }

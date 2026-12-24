@@ -1,4 +1,4 @@
-import { api, bindViewPicker, errorText, esc, fmtDate, icon, inTelegram, lang, LANGS, setLang, signOut, t, toast, VIEW_ROLES } from '../lib.js';
+import { api, bindViewPicker, errorText, esc, icon, inTelegram, lang, LANGS, setLang, signOut, t, toast, validity, VIEW_ROLES } from '../lib.js';
 import { num } from '../fmt.js';
 import { bindPicker, channelPicker, sheet, text, topicTiles } from './components.js';
 import { selectedChannels, selectedTopics, TOPICS } from './model.js';
@@ -6,7 +6,6 @@ import { selectedChannels, selectedTopics, TOPICS } from './model.js';
 export function settings(ctx) {
   const chosen = selectedChannels(ctx), topics = selectedTopics(ctx.prefs), me = ctx.me;
   const names = ctx.data.channels.filter((c) => chosen.includes(c.id)).map((c) => c.name).join(', ');
-  const until = me.expires_at ? t('admin.until', { d: fmtDate(me.expires_at) }) : t('admin.noExpiry');
   return `<div class="leader-settings"><section class="leader-card leader-settings-topics"><div class="leader-card-head"><h2>${text('tabs.topics')}</h2>
     <small>${text(topics.length === TOPICS.length ? 'leader.allSelected' : 'leader.selectedTopics', { n: num(topics.length) })}</small></div>${topicTiles(topics)}</section>
     <section class="leader-card"><h2>${text('ps.channels')}</h2><button class="pick-row" data-pick-channels>
@@ -18,7 +17,7 @@ export function settings(ctx) {
       <span><b>${text('leader.digest')}</b><small>${text(ctx.prefs.digest ? 'leader.digestNote' : 'leader.off')}</small></span><i class="leader-switch"><i></i></i></button></section>
     ${me.can_view ? `<section class="leader-card"><h2>${text('dash.view')}</h2><div class="leader-seg grid2" role="group">${VIEW_ROLES.map((r) =>
       `<button data-view="${r}" aria-pressed="${r === me.role}">${text('roles.' + r)}</button>`).join('')}</div></section>` : ''}
-    <section class="leader-card"><div class="leader-account"><span class="leader-avatar">${icon('user')}</span><div><b>${esc(me.name || me.login)}</b><small>${text('roles.leader')} · ${esc(until)}</small></div></div>
+    <section class="leader-card"><div class="leader-account"><span class="leader-avatar">${icon('user')}</span><div><b>${esc(me.name || me.login)}</b><small>${text('roles.leader')}</small><small>${esc(validity(me))}</small></div></div>
       ${me.owner && inTelegram ? '' : `<button class="leader-logout" data-logout>${icon('logout')}${text('dash.logout')}</button>`}</section></div>`;
 }
 export function mountSettings(ctx) {

@@ -54,12 +54,9 @@ T = {
         "about": "Har kuni E’tibor (EAI) va Kayfiyat (ESI) ko‘rsatkichlari, mavzular va asosiy xabarlar.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Kirish",
-        "login_text": "Bot va dashboard faqat ruxsat berilgan foydalanuvchilar uchun. "
-                      "Ruxsat so‘rang: administrator tasdiqlagach, shu yerga xabar keladi.",
-        "login_note": "Login va parol kerak emas.",
+        "login_text": "Bot va dashboard faqat ruxsat berilgan foydalanuvchilar uchun.",
         "login_btn": "Ruxsat so‘rash",
-        "back_title": "Hisobdan chiqqansiz",
-        "back_text": "Qaytish uchun tugmani bosing. Login va parol kerak emas.", "back_btn": "Qayta kirish",
+        "back_title": "Hisobdan chiqqansiz", "back_btn": "Qayta kirish",
         "wait_title": "So‘rovingiz ko‘rib chiqilmoqda",
         "wait_text": "Administrator ruxsat bergach, shu yerga xabar keladi.",
         "blocked_title": "Hisob bloklangan",
@@ -91,7 +88,7 @@ T = {
         "digest_turn_off": "Kunlik xulosani o‘chirish", "digest_turn_on": "Kunlik xulosani yoqish",
         "digest_done_on": "Kunlik xulosa yoqildi", "digest_done_off": "Kunlik xulosa o‘chirildi",
         "lang_btn": "Tilni o‘zgartirish", "lang_title": "Til", "logout_btn": "Hisobdan chiqish",
-        "logout_ask": "Hisobdan chiqasizmi? Keyin bitta tugma bilan qayta kirasiz.",
+        "logout_ask": "Hisobdan chiqishni tasdiqlaysizmi?",
         "logout_yes": "Chiqish", "cancel": "Bekor qilish",
         "owner_stays": "Bot egasi hisobdan chiqmaydi.",
         "help": "<b>Buyruqlar</b>\n/today — kunlik xulosa\n/week — haftalik xulosa\n/topics — kun mavzulari\n"
@@ -115,7 +112,7 @@ T = {
         "view_btn": "Ko‘rinish: {x}", "view_title": "Qaysi rol ko‘zi bilan ko‘rasiz?",
         "view_note": "Bot va Mini App o‘sha rol foydalanuvchisiga qanday ko‘rinsa, shunday ko‘rinadi. Huquqlaringiz o‘zgarmaydi, qaytish: /me.",
         "view_done": "Ko‘rinish: {x}",
-        "reasons": {"access": "Kirish olish", "reset": "Parolni tiklash", "other": "Boshqa"},
+        "reasons": {"access": "Ruxsat olish", "reset": "Parolni tiklash", "other": "Boshqa"},
         "months": ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr",
                    "oktabr", "noyabr", "dekabr"],
         "topic_names": {
@@ -142,12 +139,9 @@ T = {
         "about": "Каждый день — показатели Внимание (EAI) и Настроение (ESI), темы и главные новости.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Вход",
-        "login_text": "Бот и дашборд доступны только тем, кому дан доступ. "
-                      "Запросите его: когда администратор подтвердит, сообщение придёт сюда.",
-        "login_note": "Логин и пароль не нужны.",
+        "login_text": "Бот и дашборд доступны только авторизованным пользователям.",
         "login_btn": "Запросить доступ",
-        "back_title": "Вы вышли из аккаунта",
-        "back_text": "Чтобы вернуться, нажмите кнопку. Логин и пароль не нужны.", "back_btn": "Войти снова",
+        "back_title": "Вы вышли из аккаунта", "back_btn": "Войти снова",
         "wait_title": "Запрос на рассмотрении",
         "wait_text": "Когда администратор даст доступ, сообщение придёт сюда.",
         "blocked_title": "Аккаунт заблокирован",
@@ -179,7 +173,7 @@ T = {
         "digest_turn_off": "Выключить итоги дня", "digest_turn_on": "Включить итоги дня",
         "digest_done_on": "Итоги дня включены", "digest_done_off": "Итоги дня выключены",
         "lang_btn": "Сменить язык", "lang_title": "Язык", "logout_btn": "Выйти из аккаунта",
-        "logout_ask": "Выйти из аккаунта? Вернуться можно будет одной кнопкой.",
+        "logout_ask": "Подтвердите выход из аккаунта.",
         "logout_yes": "Выйти", "cancel": "Отмена",
         "owner_stays": "Владелец бота не выходит из аккаунта.",
         "help": "<b>Команды</b>\n/today — итоги дня\n/week — итоги недели\n/topics — темы дня\n"
@@ -230,12 +224,9 @@ T = {
         "about": "Every day: the Attention (EAI) and Sentiment (ESI) indicators, topics and top posts.",
         "pick": "Tilni tanlang\nВыберите язык\nChoose a language",
         "login_title": "Sign in",
-        "login_text": "The bot and dashboard are only for people who have been given access. "
-                      "Ask for it: once the administrator approves, a message will arrive here.",
-        "login_note": "No login or password is needed.",
+        "login_text": "The bot and dashboard are for authorised users only.",
         "login_btn": "Ask for access",
-        "back_title": "You are signed out",
-        "back_text": "Tap the button to come back. No login or password is needed.", "back_btn": "Sign in again",
+        "back_title": "You are signed out", "back_btn": "Sign in again",
         "wait_title": "Your request is being reviewed",
         "wait_text": "Once the administrator gives you access, a message will arrive here.",
         "blocked_title": "Account blocked",
@@ -263,11 +254,11 @@ T = {
         "no_data": "No data yet.", "no_posts": "No economic posts on this day.",
         "me_title": "My account", "me_owner": "Admin (bot owner)", "me_login": "Login: {x}", "me_role": "Role: {x}",
         "me_until": "Valid until {x}", "me_forever": "Valid with no end date",
-        "digest_on": "Daily summary: on", "digest_off": "Daily summary: off",
+        "digest_on": "Daily summary: turned on", "digest_off": "Daily summary: turned off",
         "digest_turn_off": "Turn off daily summary", "digest_turn_on": "Turn on daily summary",
         "digest_done_on": "Daily summary turned on", "digest_done_off": "Daily summary turned off",
         "lang_btn": "Change language", "lang_title": "Language", "logout_btn": "Sign out",
-        "logout_ask": "Sign out? You can come back with one tap.",
+        "logout_ask": "Do you want to sign out?",
         "logout_yes": "Sign out", "cancel": "Cancel",
         "owner_stays": "The bot owner does not sign out.",
         "help": "<b>Commands</b>\n/today — daily summary\n/week — weekly summary\n/topics — topics of the day\n"
@@ -736,11 +727,8 @@ def welcome_text(lang, em=None, with_pick=True):
 def gate_text(state, lang, em=None):
     """Not in: login (ask for access) | back (signed out, one tap away) | wait (the request is sent) |
     blocked | expired."""
-    if state == "login":
-        return (f"{ic(em, 'lock')}<b>{escape(tr(lang, 'login_title'))}</b>\n{escape(tr(lang, 'login_text'))}\n\n"
-                f"<i>{escape(tr(lang, 'login_note'))}</i>")
-    return (f"{ic(em, 'lock')}<b>{escape(tr(lang, state + '_title'))}</b>\n"
-            f"{escape(tr(lang, state + '_text'))}")
+    title = f"{ic(em, 'lock')}<b>{escape(tr(lang, state + '_title'))}</b>"
+    return title if state == "back" else f"{title}\n{escape(tr(lang, state + '_text'))}"
 
 
 def activated_text(acc, lang, em=None):
@@ -759,19 +747,18 @@ def home_text(lang, em=None):
 
 
 def me_text(acc, digest, lang, em=None):
-    # short facts share a line: Telegram sizes the message by its longest line, and a narrow
-    # message leaves the buttons under it wider than the message
+    """The person's account, one labelled fact per line."""
     lines = [f"{ic(em, 'user')}<b>{escape(tr(lang, 'me_title'))}</b>"]
     if acc.get("owner"):
         lines.append(escape(tr(lang, "me_owner")))
     else:
         role = escape(tr(lang, "me_role", x=tr(lang, "roles").get(acc["role"], acc["role"])))
-        lines.append(tr(lang, "me_login", x=f"<code>{escape(acc['login'])}</code>") + " · " + role
-                     if acc.get("password_hash") else role)
+        lines += [tr(lang, "me_login", x=f"<code>{escape(acc['login'])}</code>")] if acc.get("password_hash") else []
+        lines.append(role)
         until = acc.get("expires_at")
         lines.append(escape(tr(lang, "me_until", x=until.strftime("%d.%m.%Y")) if until else tr(lang, "me_forever")))
-    lines.append(escape(tr(lang, "lang_title")) + ": " + LANG_NAMES[lang] + " · "
-                 + ic(em, "bell") + escape(tr(lang, "digest_on" if digest else "digest_off")))
+    lines.append(escape(tr(lang, "lang_title")) + ": " + LANG_NAMES[lang])
+    lines.append(escape(tr(lang, "digest_on" if digest else "digest_off")))
     return "\n".join(lines)
 
 

@@ -6,13 +6,13 @@ import { netClass, topicName } from './overview.js';
 
 export function renderTopics(ctx) {
   const { model, ui } = ctx;
-  const head = (sub) => `
+  const head = (...lines) => `
   <header class="page-hdr">
-    <div><h1>${esc(t('tabs.topics'))}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
+    <div><h1>${esc(t('tabs.topics'))}</h1>${lines.map((x) => `<p>${esc(x)}</p>`).join('')}</div>
     <button class="pick-btn" id="ptype" aria-label="${esc(t('period.pick'))}">${esc(t('period.' + ui.type))}${icon('chevronDown', 16, 2)}</button>
   </header>`;
   if (!model.last) {
-    return { html: `${head('')}<div class="empty-state">${icon('layers', 28)}<p>${esc(t('ov.empty'))}</p></div>`, bind: bindHead };
+    return { html: `${head()}<div class="empty-state">${icon('layers', 28)}<p>${esc(t('ov.empty'))}</p></div>`, bind: bindHead };
   }
   const { cur } = ctx.period();
   const rows = topicsOf(model, cur);
@@ -22,7 +22,7 @@ export function renderTopics(ctx) {
   const maxV = Math.max(0.1, ...parts.map((x) => Math.abs(x.v)));
 
   const html = `
-  ${head(t('tp.sub', { period: periodLabel(cur), n: num(cur.econ) }))}
+  ${head(periodLabel(cur), t('ps.count', { n: num(cur.econ) }))}
   <section class="card" aria-label="${esc(t('tp.byTone'))}">
     <h2>${esc(t('tp.byTone'))}</h2>
     <div class="legend"><span><i class="l-pos"></i>${esc(t('ov.pos'))}</span><span><i class="l-neu"></i>${esc(t('ov.neu'))}</span><span><i class="l-neg"></i>${esc(t('ov.neg'))}</span></div>

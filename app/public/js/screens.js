@@ -7,8 +7,8 @@ const LOOK_MS = 10000;        // while an answer is awaited, how often the app l
 
 const tgUser = () => (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
 const fullName = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ');
-const contactHTML = () => `${esc(t('auth.question'))}<a href="#contact" id="contact" class="link">${esc(t('auth.contactLink'))}</a>${esc(t('auth.contactTail'))}`;
-const passwordHTML = () => `${esc(t('auth.havePw'))}<a href="#password" id="password-link" class="link">${esc(t('auth.pwLink'))}</a>.`;
+const contactHTML = () => `<a href="#contact" id="contact" class="link">${esc(t('contact.title'))}</a>`;
+const passwordHTML = () => `<a href="#password" id="password-link" class="link">${esc(t('auth.pwTitle'))}</a>`;
 
 /** Language choice, the brand, a card and a line under it: the frame of every sign-in screen. */
 export function frame(card, foot, { fade = false, cls = '' } = {}) {
@@ -79,11 +79,11 @@ function renderAsk(root, nav, state, opts) {
     root.innerHTML = frame(`
       <form class="card form" id="form" novalidate>
         ${opts.closed ? `<p class="context wrap" role="status">${icon('info', 16)}<span>${esc(t('auth.closed'))}</span></p>` : ''}
-        <div><h2>${esc(t('auth.ask'))}</h2><p class="sub">${esc(t('auth.askText'))}</p></div>
+        <h2>${esc(t('auth.ask'))}</h2>
         <div class="field"><label for="fullname">${esc(t('contact.fullName'))}</label>
           <input id="fullname" class="input" autocomplete="name" maxlength="80" placeholder="${esc(t('contact.fullNamePh'))}" value="${esc(form.full_name)}"></div>
         <div class="field"><label for="org">${esc(t('contact.org'))}</label>
-          <input id="org" class="input" autocomplete="organization" maxlength="120" placeholder="${esc(t('contact.orgPh'))}" value="${esc(form.organization)}"></div>
+          <input id="org" class="input" autocomplete="organization" maxlength="120" placeholder="${esc(t('contact.optional'))}" value="${esc(form.organization)}"></div>
         ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
         <button class="btn primary" type="submit" ${busy ? 'disabled' : ''}>${busyOr(busy, `${esc(t('auth.askBtn'))}${icon('arrowRight', 18, 2)}`)}</button>
       </form>`, passwordHTML(), { fade: !shown });
@@ -109,7 +109,6 @@ function renderWaiting(root, nav, state) {
       <section class="card waiting" role="status">
         <span class="ring info">${icon('clock', 30, 2)}</span>
         <h2>${esc(t('auth.waitTitle'))}</h2>
-        <p>${esc(t('auth.waitText'))}</p>
       </section>`, contactHTML(), { fade: true });
   onLanguage(root, (set) => { set(); renderWaiting(root, nav, state); });
   onLink(root, 'contact', () => nav.go('contact', { from: 'login', reason: 'other' }));
@@ -219,11 +218,11 @@ export function renderContact(root, nav, state, opts = {}) {
         <div class="field"><label for="fullname">${esc(t('contact.fullName'))}</label>
           <input id="fullname" class="input" autocomplete="name" maxlength="80" placeholder="${esc(t('contact.fullNamePh'))}" value="${esc(form.full_name)}"></div>
         <div class="field"><label for="org">${esc(t('contact.org'))}</label>
-          <input id="org" class="input" autocomplete="organization" maxlength="120" placeholder="${esc(t('contact.orgPh'))}" value="${esc(form.organization)}"></div>
+          <input id="org" class="input" autocomplete="organization" maxlength="120" placeholder="${esc(t('contact.optional'))}" value="${esc(form.organization)}"></div>
         <div class="field"><span class="label" id="reasonLabel">${esc(t('contact.reason'))}</span>
           <div class="chips" role="group" aria-labelledby="reasonLabel">${segHTML(reasons, form.reason, 'reason')}</div></div>
         <div class="field"><label for="note">${esc(t('contact.message'))}</label>
-          <textarea id="note" class="input" rows="3" maxlength="500" placeholder="${esc(t('contact.messagePh'))}">${esc(form.message)}</textarea></div>
+          <textarea id="note" class="input" rows="3" maxlength="500" placeholder="${esc(t('contact.optional'))}">${esc(form.message)}</textarea></div>
         <div class="field"><span class="label">${esc(t('contact.telegram'))}</span>
           <div class="readonly">${icon('send', 18)}<span>${esc(tgName || '—')}</span><span class="hint">${esc(t('contact.auto'))}</span></div></div>
         ${error ? `<p class="form-error" role="alert">${esc(error)}</p>` : ''}
@@ -279,7 +278,7 @@ export function renderDenied(root, nav, state) {
     <div class="center-msg">
       <span class="ring warn">${icon(blocked ? 'ban' : 'calendar', 30, 2)}</span>
       <h2>${esc(t(blocked ? 'denied.blocked' : 'denied.expired'))}</h2>
-      ${waiting ? `<p role="status">${esc(t('auth.waitTitle'))}. ${esc(t('auth.waitText'))}</p>`
+      ${waiting ? `<p role="status">${esc(t('auth.waitTitle'))}</p>`
         : inTelegram ? `<button class="btn primary" id="contact">${esc(t('contact.title'))}</button>`
           : `<p>${esc(t('denied.web'))}</p>`}
       <button class="${waiting || !inTelegram ? 'btn secondary' : 'link'}" id="other">${esc(t(inTelegram ? 'denied.other' : 'dash.logout'))}</button>

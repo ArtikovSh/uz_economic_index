@@ -27,7 +27,7 @@ def test_new_request_one_field_a_line(fresh_db, tg_log):
     chat, text, kw = fresh_db[-1]
     assert chat == int(index.ADMIN_ID) and text.split("\n") == [
         "<b>Yangi murojaat</b>", "Ism-familiya: Ali Valiyev", "Departament: Monetar siyosat departamenti",
-        "Telegram: @a_valiyev", "Sabab: Kirish olish"]
+        "Telegram: @a_valiyev", "Sabab: Ruxsat olish"]
     assert kw["reply_markup"]["inline_keyboard"][0][0]["web_app"]["url"].endswith("?screen=requests")
 
 
@@ -76,3 +76,12 @@ def test_summaries_do_not_glue_fields_with_dots(lang):
     for t in texts:
         assert not DOTTED.search(t), t
     assert "\n" in bot.tr(lang, "econ_day") and "\n" in bot.tr(lang, "login_role")
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru", "en"])
+def test_my_account_one_fact_a_line(lang):
+    acc = {"login": "a.karimov", "role": "analyst", "password_hash": "x", "expires_at": datetime(2026, 12, 31)}
+    title_language_and_summary = 3
+    for account, own in ((acc, 3), ({**acc, "password_hash": ""}, 2), ({"owner": True}, 1)):    # login, role, term; no login; the owner
+        lines = index.bot.me_text(account, True, lang).split("\n")
+        assert len(lines) == title_language_and_summary + own and not any(" · " in x for x in lines), lines

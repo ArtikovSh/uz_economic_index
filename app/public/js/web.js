@@ -42,7 +42,7 @@ export function renderWeb(root, nav) {
       <section class="card web-card${ask.opened ? ' opened' : ''}">
         ${ask.qr ? `<div class="web-qr">${qrSVG(ask.qr)}</div>` : ''}
         <div class="web-side">
-          <div><h2>${esc(t('web.title'))}</h2><p class="sub">${esc(t('web.note'))}</p></div>
+          <h2>${esc(t('web.title'))}</h2>
           ${ask.opened ? '' : `<ol class="web-steps">
             ${ask.qr ? `<li class="wide">${esc(t('web.scan'))}</li><li class="narrow">${esc(t('web.tap'))}</li>` : `<li>${esc(t('web.tap'))}</li>`}
             <li>${esc(t('web.start'))}</li>
@@ -52,7 +52,7 @@ export function renderWeb(root, nav) {
           ${ask.opened ? '' : `<a class="btn ${phone ? 'primary' : 'secondary'}" id="open" href="${esc(appLink(ask.link))}">${icon('send', 18)}${
             esc(t(phone ? 'web.open' : 'web.here'))}</a>`}
         </div>
-      </section>`, stopped || !ask ? '' : esc(t('web.foot')), { fade: !screen, cls: ' web-login' });
+      </section>`, '', { fade: !screen, cls: ' web-login' });
     screen = root.firstElementChild;
     onLanguage(root, (set) => { set(); draw(); });
     const again = root.querySelector('#again');

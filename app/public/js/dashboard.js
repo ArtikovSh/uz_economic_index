@@ -1,5 +1,5 @@
 // Dashboard shell: four tabs over the daily index data, plus the language and account sheets.
-import { bindViewPicker, esc, fmtDate, haptic, icon, inTelegram, lang, LANGS, openSheet, setBack, setLang, signOut, t, viewPicker } from './lib.js';
+import { bindViewPicker, esc, haptic, icon, inTelegram, lang, LANGS, openSheet, setBack, setLang, signOut, t, validity, viewPicker } from './lib.js';
 import { buildModel, locate, TYPES } from './stats.js';
 import { renderOverview } from './views/overview.js';
 import { renderMethod, renderTopics } from './views/topics.js';
@@ -66,9 +66,9 @@ export function renderDashboard(root, nav, state) {
 
   function openAccount() {
     haptic();
-    const until = me.expires_at ? t('admin.until', { d: fmtDate(me.expires_at) }) : t('admin.noExpiry');
     ctx.sheet(me.name || me.login || t('dash.account'), `
-      <p class="note">${esc(t('roles.' + me.role))} · ${esc(until)}</p>
+      <dl class="kv"><div><dt>${esc(t('admin.role'))}</dt><dd>${esc(t('roles.' + me.role))}</dd></div>
+        <div><dt>${esc(t('admin.f.valid'))}</dt><dd>${esc(validity(me))}</dd></div></dl>
       ${me.can_view ? viewPicker(me.role) : ''}
       <div class="menu">
         ${me.is_admin ? `<button data-users><span class="ic">${icon('users', 18)}</span><span>${esc(t('dash.users'))}</span></button>` : ''}
