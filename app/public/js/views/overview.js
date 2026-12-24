@@ -100,7 +100,7 @@ export function renderOverview(ctx) {
   const dS = prev ? Math.round((cur.esi - prev.esi) * 10) / 10 : null;
   const esiTone = cur.esi >= 5 ? 'pos' : cur.esi <= -5 ? 'neg' : '';
   const share = (x) => `${(100 * x / (cur.econ || 1)).toFixed(2)}%`;
-  const cover = cur.type === 'kun' ? t('ov.channels', { a: cur.ch, b: model.channelsTotal || cur.ch })
+  const cover = cur.type === 'kun' ? t('ov.channels', { a: cur.ch, b: Math.max(model.channelsTotal, cur.ch) })
     : cur.open ? t('ov.daysOpen', { a: cur.days }) : t('ov.days', { a: cur.days, b: cur.expected });
 
   const html = `

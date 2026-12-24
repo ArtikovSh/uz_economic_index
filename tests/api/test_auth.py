@@ -275,7 +275,10 @@ def test_dashboard_stats_and_posts(server):
         assert stats["days"] == [["2026-09-02", 5, 4, 3, 1, 1, 2]]         # two channels collected
         assert sorted(stats["topics"]) == [[0, "business", 1, 1, 0, 0.5, 0.0], [0, "fiscal", 1, 0, 1, 0.0, 1.0],
                                            [0, "trade", 2, 1, 0, 0.5, 0.0]]       # shares still add up
-        assert stats["channels_total"] == 2
+        # the active channels, also those silent for long; the bot's summary counts them the same way
+        assert stats["channels_total"] == index.bot.summary(index.q, "kun")["channels_total"] == 5
+        index.channels.set_active(index.q, "@uzdaily", False)
+        assert call(server, U(140))[1]["stats"]["channels_total"] == 4
         ix = {c["id"]: i for i, c in enumerate(stats["channels"])}
         assert sorted(stats["chan_days"]) == sorted([[0, ix["@daryo"], 2], [0, ix["@kunuzofficial"], 1]])   # economic posts
         assert [c["id"] for c in stats["channels"]][:2] == ["@daryo", "@kunuzofficial"]

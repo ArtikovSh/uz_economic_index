@@ -1030,13 +1030,10 @@ def _build_stats():
     except psycopg.errors.UndefinedTable:
         return {"days": [], "topics": [], "channels": [], "channels_total": 0}
     day_ix = {r["d"]: i for i, r in enumerate(days)}
-    recent = {r["d"] for r in days[-30:]}
-    per_day, per_channel, recent_channels = {}, {}, set()
+    per_day, per_channel = {}, {}
     for r in chans:
         per_day[r["d"]] = per_day.get(r["d"], 0) + 1
         per_channel[r["channel"]] = per_channel.get(r["channel"], 0) + r["n"]
-        if r["d"] in recent:
-            recent_channels.add(r["channel"])
     try:
         names, pics = channels.titles(q), channels.pictures(q)
         active = [r["handle"] for r in channels.listing(q) if r["active"]]
@@ -1057,7 +1054,7 @@ def _build_stats():
         "channels": [{"id": c, "name": names.get(c, str(c).lstrip("@")), "pic": pics.get(c)} for c in chan_order],
         # [index into days, index into channels, economic posts] (what the posts list shows)
         "chan_days": [[day_ix[r["d"]], chan_ix[r["channel"]], r["e"]] for r in chans if r["d"] in day_ix and r["e"]],
-        "channels_total": len(recent_channels),
+        "channels_total": len(active),                     # a silent one too, as in the bot's summary
     }
 
 
