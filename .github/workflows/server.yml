@@ -35,6 +35,10 @@ on:
         description: "Also show the server's state and the app's recent log on the run page"
         type: boolean
         default: false
+      log_only:
+        description: "Install nothing: only check from outside and show the state and the logs (the app is not restarted)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -100,6 +104,7 @@ jobs:
           echo "ALIASES=$ALIASES" >> "$GITHUB_ENV"
 
       - name: Upload the release
+        if: ${{ !inputs.log_only }}
         run: |
           REL="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=10 HEAD)"
           echo "REL=$REL" >> "$GITHUB_ENV"
@@ -108,6 +113,7 @@ jobs:
             | ssh root@"$HOST" "set -e; d=/opt/uzei/releases/$REL; mkdir -p \$d; tar -xz -C \$d"
 
       - name: Send the app's secrets
+        if: ${{ !inputs.log_only }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           BOT_ADMIN_ID: ${{ secrets.BOT_ADMIN_ID }}
@@ -117,6 +123,7 @@ jobs:
 
       # The pipeline's secrets (deploy/job.py reads one file per name); GitHub stays their source.
       - name: Send the pipeline's secrets
+        if: ${{ !inputs.log_only }}
         env:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
@@ -139,6 +146,7 @@ jobs:
           rm -rf "$d"
 
       - name: Install or update
+        if: ${{ !inputs.log_only }}
         env:
           DAILY: ${{ vars.DAILY_COLLECTION == 'on' && 'on' || 'off' }}
           WEB_LOGIN: ${{ inputs.web_login }}
@@ -147,6 +155,7 @@ jobs:
       # The archive (data/) lives on the server from now on; the repository only gets copies
       # (data-mirror.yml). It is sent once, when the server has none, and never written over.
       - name: Put the archive on the server
+        if: ${{ !inputs.log_only }}
         run: |
           if ssh root@"$HOST" 'test -s /var/lib/uzei/work/data/indices.csv'; then
             echo "::notice::The server keeps its own archive (the newest copy); nothing was sent."
@@ -157,7 +166,7 @@ jobs:
 
       # After the move (deploy/cutover.sh) copy_db.sh copies nothing: the server's data is newer.
       - name: Copy the database from Supabase
-        if: inputs.copy_data || inputs.cutover
+        if: (inputs.copy_data || inputs.cutover) && !inputs.log_only
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
@@ -165,7 +174,7 @@ jobs:
           printf '%s\n' "$SUPABASE_DB_URL" | ssh root@"$HOST" 'bash /opt/uzei/current/deploy/copy_db.sh'
 
       - name: Move the bot to the server
-        if: inputs.cutover
+        if: inputs.cutover && !inputs.log_only
         run: ssh root@"$HOST" "DOMAIN=$DOMAIN bash /opt/uzei/current/deploy/cutover.sh"
 
       - name: Check from outside
@@ -201,10 +210,10 @@ jobs:
       # After the bot moved here: when the address changed (SERVER_DOMAIN), Telegram's webhook and
       # the menu button follow it. Nothing is sent to Telegram when they already point here.
       - name: Point the bot at the address
-        if: ${{ !inputs.cutover }}
+        if: ${{ !inputs.cutover && !inputs.log_only }}
         run: |
           ssh root@"$HOST" "if [ -f /etc/uzei/cutover ]; then ONLY_IF_MOVED=1 DOMAIN=$DOMAIN bash /opt/uzei/current/deploy/cutover.sh; else echo 'The bot has not moved to this server; nothing to point.'; fi"
 
       - name: Diagnose
-        if: (failure() || inputs.show_log) && env.DOMAIN != ''
+        if: (failure() || inputs.show_log || inputs.log_only) && env.DOMAIN != ''
         run: ssh -o BatchMode=yes root@"$HOST" "DOMAIN=$DOMAIN bash -s" < deploy/diagnose.sh || true

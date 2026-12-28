@@ -47,6 +47,39 @@ for (method, path, status), n in seen.most_common(12):
     print(method, path, status, n)
 print("slower than 10 s:", slow)
 PY' 14
+# "The site does not open": did the browser reach the server at all, and what did it get? No addresses, only counts.
+show "Visits, last 2 hours (Tashkent time)" '
+  python3 - <<"PY"
+import collections, json, time
+cut, slots = time.time() - 2 * 3600, collections.OrderedDict()
+def kind(agent):
+    if "Mozilla" not in agent:
+        return "check" if "curl" in agent else "other"
+    for mark, name in (("Telegram", "telegram"), ("Edg/", "edge"), ("OPR/", "opera"), ("YaBrowser", "yandex"), ("Firefox", "firefox"), ("Chrome", "chrome"), ("Safari", "safari")):
+        if mark in agent:
+            return name
+    return "other"
+try:
+    lines = open("/var/log/caddy/uzei.log", encoding="utf-8", errors="replace")
+except OSError:
+    lines = []
+for line in lines:
+    try:
+        d = json.loads(line)
+    except ValueError:
+        continue
+    if d.get("ts", 0) < cut:
+        continue
+    r = d.get("request", {})
+    agent = (r.get("headers", {}).get("User-Agent") or [""])[0]
+    path = r.get("uri", "").split("?")[0]
+    what = "page" if path == "/" else "api" if path.startswith("/api/") else "file"
+    slot = time.strftime("%H:%M", time.gmtime(d["ts"] // 600 * 600 + 5 * 3600))
+    slots.setdefault((slot, kind(agent)), collections.Counter())["%s %s" % (what, d.get("status"))] += 1
+for (slot, who), seen in slots.items():
+    print(slot, who + ":", ", ".join("%s x%d" % x for x in sorted(seen.items())))
+PY
+  echo "open connections to 443 now: $(ss -tnH state established "( sport = :443 )" | wc -l)"' 40
 # The app log without request lines; bot tokens and long numbers (user ids) are hidden.
 show "App log, last 3 hours" '
   j=$(journalctl -u uzei-app --since "-3h" -o cat --no-pager)
