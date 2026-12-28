@@ -901,6 +901,18 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .leader-gauge svg { max-width: 380px; }.leader-gauge strong { font-size: 46px; }
   .leader-shell[data-tab="home"] .leader-header { display: none; }.leader-shell[data-tab="home"] .leader-scroll { padding-top: 20px; }
 }
+/* a wide monitor: the menu stands beside the page and both are in the middle; at the window's edge it would be
+   far from what it opens. Without a panel of its own it lies on the page, its lines level with the page's */
+@media (min-width:1700px) {
+  .app-shell { grid-template-columns: 232px 1280px; justify-content: center; }
+  .tabbar, .app-shell > .admin + .tabbar, .leader-nav { background: none; border-right: 0; padding-top: 28px; }
+  .side-brand { padding-bottom: 12px; }
+  /* the leader's page scrolls in a box of its own: it takes the whole width, so the wheel works beside the page too */
+  .leader-shell { grid-template-columns: minmax(0,1fr) 232px 1280px minmax(0,1fr); }
+  .leader-nav { grid-column: 2; z-index: 4; }
+  .leader-content { grid-column: 1 / -1; max-width: none; }
+  .leader-header, .leader-scroll { padding-inline: calc(50% - 524px + var(--leader-gutter)) calc(50% - 756px + var(--leader-gutter)); }
+}
 @media (hover:hover) and (min-width:600px) {
   .leader-nav button:hover { background: var(--primarySoft); color: var(--primary); }
 }
