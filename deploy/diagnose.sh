@@ -9,7 +9,7 @@ export DOMAIN=${DOMAIN:-}
 
 show() {  # title, shell command, lines to keep
   local out
-  out=$(bash -c "$2" 2>&1 | tail -n "${3:-15}" | cut -c1-300)
+  out=$(bash -c "$2" 2>&1 | tail -n "${3:-15}" | cut -c1-"${4:-300}")
   out=${out//'%'/'%25'}
   out=${out//$'\r'/}
   out=${out//$'\n'/'%0A'}
@@ -47,18 +47,15 @@ for (method, path, status), n in seen.most_common(12):
     print(method, path, status, n)
 print("slower than 10 s:", slow)
 PY' 14
-# "The site does not open": did the browser reach the server at all, and what did it get? No addresses, only counts.
-show "Visits, last 2 hours (Tashkent time)" '
+# "The site does not open": did the browser reach the server, and what did it get? One line for every page a browser
+# opened, with the files and the API answers that followed. Visitors are letters: no addresses on a public page.
+show "Browser visits, last 2 hours (Tashkent time)" '
   python3 - <<"PY"
 import collections, json, time
-cut, slots = time.time() - 2 * 3600, collections.OrderedDict()
-def kind(agent):
-    if "Mozilla" not in agent:
-        return "check" if "curl" in agent else "other"
-    for mark, name in (("Telegram", "telegram"), ("Edg/", "edge"), ("OPR/", "opera"), ("YaBrowser", "yandex"), ("Firefox", "firefox"), ("Chrome", "chrome"), ("Safari", "safari")):
-        if mark in agent:
-            return name
-    return "other"
+cut, names, visits, now = time.time() - 2 * 3600, {}, [], {}
+def browser(agent):
+    name = next((n for m, n in (("Telegram", "telegram"), ("Edg/", "edge"), ("OPR/", "opera"), ("YaBrowser", "yandex"), ("Firefox", "firefox"), ("Chrome", "chrome"), ("Safari", "safari")) if m in agent), "other")
+    return name + next(("/" + n for m, n in (("Android", "android"), ("iPhone", "iphone"), ("Windows", "windows"), ("Mac OS", "mac"), ("Linux", "linux")) if m in agent), "")
 try:
     lines = open("/var/log/caddy/uzei.log", encoding="utf-8", errors="replace")
 except OSError:
@@ -68,18 +65,33 @@ for line in lines:
         d = json.loads(line)
     except ValueError:
         continue
-    if d.get("ts", 0) < cut:
-        continue
     r = d.get("request", {})
-    agent = (r.get("headers", {}).get("User-Agent") or [""])[0]
-    path = r.get("uri", "").split("?")[0]
-    what = "page" if path == "/" else "api" if path.startswith("/api/") else "file"
-    slot = time.strftime("%H:%M", time.gmtime(d["ts"] // 600 * 600 + 5 * 3600))
-    slots.setdefault((slot, kind(agent)), collections.Counter())["%s %s" % (what, d.get("status"))] += 1
-for (slot, who), seen in slots.items():
-    print(slot, who + ":", ", ".join("%s x%d" % x for x in sorted(seen.items())))
+    head = {k.lower(): v[0] for k, v in r.get("headers", {}).items() if v}
+    agent = head.get("user-agent", "")
+    if d.get("ts", 0) < cut or "Mozilla" not in agent:
+        continue
+    who = names.setdefault((r.get("client_ip") or r.get("remote_ip"), agent), chr(65 + len(names) % 26))
+    path, _, query = r.get("uri", "").partition("?")
+    at, took = time.strftime("%H:%M:%S", time.gmtime(d["ts"] + 5 * 3600)), d.get("duration", 0)
+    if path == "/":
+        now[who] = {"at": at, "who": who, "what": browser(agent), "page": d.get("status"), "how": " ".join(x for x in (r.get("proto", ""), head.get("sec-purpose", ""), "reload" if head.get("cache-control") else "") if x), "files": collections.Counter(), "slow": 0, "api": []}
+        visits.append(now[who])
+        continue
+    v = now.get(who)
+    if v is None:
+        v = now[who] = {"at": at, "who": who, "what": browser(agent), "page": "-", "how": "", "files": collections.Counter(), "slow": 0, "api": []}
+        visits.append(v)
+    v["slow"] = max(v["slow"], took)
+    if path.startswith("/api/"):
+        step = next((x[4:] for x in query.split("&") if x.startswith("web=")), "pic" if query.startswith("pic=") else "")
+        v["api"].append("%s %s%s %s %dkB" % (at[3:], r.get("method"), " " + step if step else "", d.get("status"), d.get("size", 0) / 1024))
+    else:
+        v["files"][d.get("status")] += 1
+for v in visits[-24:]:
+    api = v["api"] if len(v["api"]) < 9 else v["api"][:4] + ["... %d more" % (len(v["api"]) - 7)] + v["api"][-3:]
+    print("%s %s %s | page %s %s | files %s | slowest %.1f s | api: %s" % (v["at"], v["who"], v["what"], v["page"], v["how"], dict(v["files"]), v["slow"], "; ".join(api) or "none"))
 PY
-  echo "open connections to 443 now: $(ss -tnH state established "( sport = :443 )" | wc -l)"' 40
+  echo "open connections to 443 now: $(ss -tnH state established "( sport = :443 )" | wc -l)"' 26 460
 # The app log without request lines; bot tokens and long numbers (user ids) are hidden.
 show "App log, last 3 hours" '
   j=$(journalctl -u uzei-app --since "-3h" -o cat --no-pager)
