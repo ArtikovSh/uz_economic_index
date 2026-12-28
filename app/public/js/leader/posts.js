@@ -29,13 +29,17 @@ function card(ctx, p) {
 }
 export function mountPosts(ctx) {
   const P = ctx.ui.posts, list = ctx.main.querySelector('.leader-post-list');
-  let seq = 0, stopScroll = () => {};
+  let seq = 0, stopScroll = () => {}, atTop = true;
   ctx.track(() => { seq++; stopScroll(); });
+  // new posts take the place of the old ones: the page stays as tall as it was until they are in and it is at its top
+  const release = () => {
+    if (P.loading || !atTop) return;
+    list.style.minHeight = ''; ctx.main.querySelector('.leader-news')?.style.removeProperty('min-height');
+  };
   const smoothTop = () => {
     stopScroll(); const start = ctx.main.scrollTop;
-    const release = () => { list.style.minHeight = ''; ctx.main.querySelector('.leader-news')?.style.removeProperty('min-height'); };
-    if (start) stopScroll = animate(700, (t) => { ctx.main.scrollTop = start * (1 - outCubic(t)); }, release);
-    else release();
+    atTop = !start;
+    if (start) stopScroll = animate(700, (t) => { ctx.main.scrollTop = start * (1 - outCubic(t)); }, () => { atTop = true; release(); });
   };
   const renderList = (oldLength = 0) => {
     list.setAttribute('aria-busy', P.loading);
@@ -69,7 +73,7 @@ export function mountPosts(ctx) {
       if (!r.ok) throw r;
       P.items.push(...r.items); P.total = r.total; P.more = r.more;
     } catch (r) { if (mine !== seq || !list.isConnected) return; P.error = errorText(r); }
-    P.loading = false; renderList(oldLength);
+    P.loading = false; renderList(oldLength); release();
   }
   ctx.main.querySelectorAll('[data-tone]').forEach((b) => { b.onclick = () => {
     P.tone = b.dataset.tone;

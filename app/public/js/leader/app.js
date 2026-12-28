@@ -90,7 +90,7 @@ export function renderLeader(root, nav, state, opts = {}) {
   }
   function draw(mode = 'entry', preserve = false) {
     const scroll = preserve ? ctx.main.scrollTop : 0;
-    const newsHeight = preserve && ctx.ui.tab === 'posts' ? ctx.main.scrollHeight : 0;
+    const newsHeight = preserve && ctx.ui.tab === 'posts' && ctx.main.querySelector('.leader-news')?.offsetHeight;
     const old = Object.fromEntries([...ctx.main.querySelectorAll('[data-number]')].map((el) => [el.dataset.number, +el.dataset.display || 0]));
     const oldGauge = +(ctx.main.querySelector('.leader-gauge')?.dataset.value || 0);
     const oldBars = Object.fromEntries([...ctx.main.querySelectorAll('[data-bar]')].map((el) => [el.dataset.bar, el.style.width || el.style.flexGrow]));

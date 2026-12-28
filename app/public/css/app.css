@@ -25,7 +25,9 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 var(--font); }
-html { scrollbar-gutter: stable; }   /* a scrollbar coming and going must not resize the page */
+/* a scrollbar coming and going must not resize the page */
+html, .leader-scroll, .leader-onboard-main, .leader-channels-overlay .leader-dialog-body { scrollbar-gutter: stable; }
+html:has(.leader-shell) { scrollbar-gutter: auto; }   /* the leader's app scrolls in a box of its own: one strip, not two */
 body { min-height: 100vh; }
 a { color: var(--primary); }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -885,7 +887,7 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .leader-news-aside .leader-period { position: static; display: flex; flex-direction: column; height: auto; margin: 0; padding: 0; background: transparent; }
   .leader-news-aside .leader-seg, .leader-news-aside .leader-date { width: 100%; }.leader-news-aside .leader-date b { font-size: 12px; }
   .leader-news-aside .leader-tones { grid-template-columns: 1fr; }.leader-news-aside .leader-tones button { flex-direction: row; justify-content: space-between; padding: 8px 10px; }
-  .leader-news-aside .leader-sort-options button[aria-pressed="true"] { color: var(--primary); }.leader-news-aside > span { font-size: 13px; color: var(--muted); }
+  .leader-news-aside .leader-sort-options button[aria-pressed="true"] { color: var(--primary); }.leader-news-aside > span { min-height: 1.5em; font-size: 13px; color: var(--muted); }
   .leader-news-aside .leader-sort-options button::before { content: ''; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--field); border-radius: 50%; }
   .leader-news-aside .leader-sort-options button[aria-pressed="true"]::before { border-color: var(--primary); background: radial-gradient(var(--primary) 0 4px,transparent 4px); }
   .leader-news-aside .leader-sort-options button > svg { display: none; }
@@ -911,7 +913,8 @@ button.user { width: 100%; border: 0; background: transparent; color: inherit; t
   .leader-shell { grid-template-columns: minmax(0,1fr) 232px 1280px minmax(0,1fr); }
   .leader-nav { grid-column: 2; z-index: 4; }
   .leader-content { grid-column: 1 / -1; max-width: none; }
-  .leader-header, .leader-scroll { padding-inline: calc(50% - 524px + var(--leader-gutter)) calc(50% - 756px + var(--leader-gutter)); }
+  .leader-header, .leader-scroll { padding-inline: calc(50% - 524px + var(--leader-gutter)) 0; }
+  .leader-scroll > * { width: calc(1280px - 2 * var(--leader-gutter)); }.leader-scroll > .leader-period { width: 1280px; }
 }
 @media (hover:hover) and (min-width:600px) {
   .leader-nav button:hover { background: var(--primarySoft); color: var(--primary); }
